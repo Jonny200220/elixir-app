@@ -1,5 +1,6 @@
 "use client"
 
+import { Suspense } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronsUpDown, ExternalLink, RotateCcw, Settings } from "lucide-react"
@@ -31,31 +32,11 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { NAV_GROUPS } from "./nav-config"
 import { useResetDemo } from "./reset-demo-dialog"
 
-export function AppSidebar() {
-  const pathname = usePathname()
+function NavGroups({ pathname }: { pathname: string }) {
   const { setOpenMobile } = useSidebar()
-  const { openReset, dialog } = useResetDemo()
-
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/agenda" onClick={() => setOpenMobile(false)} />}>
-              <span className="flex aspect-square size-8 items-center justify-center rounded-full bg-primary font-heading text-base text-primary-foreground">
-                É
-              </span>
-              <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-heading text-base font-semibold">L&apos;Élixir de Miin</span>
-                <span className="truncate text-xs text-muted-foreground">Studio · demo</span>
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-
-      <SidebarContent>
-        {NAV_GROUPS.map((group) => (
+    <>
+      {NAV_GROUPS.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -80,6 +61,41 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
+    </>
+  )
+}
+
+/** Reads the URL; streamed behind Suspense so dynamic routes can prerender. */
+function ActiveNavGroups() {
+  return <NavGroups pathname={usePathname()} />
+}
+
+export function AppSidebar() {
+  const { setOpenMobile } = useSidebar()
+  const { openReset, dialog } = useResetDemo()
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" render={<Link href="/agenda" onClick={() => setOpenMobile(false)} />}>
+              <span className="flex aspect-square size-8 items-center justify-center rounded-full bg-primary font-heading text-base text-primary-foreground">
+                É
+              </span>
+              <span className="grid flex-1 text-left leading-tight">
+                <span className="truncate font-heading text-base font-semibold">L&apos;Élixir de Miin</span>
+                <span className="truncate text-xs text-muted-foreground">Studio · demo</span>
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <Suspense fallback={<NavGroups pathname="" />}>
+          <ActiveNavGroups />
+        </Suspense>
       </SidebarContent>
 
       <SidebarFooter>

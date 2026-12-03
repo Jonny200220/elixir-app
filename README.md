@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# L'Élixir de Miin Studio (demo)
 
-## Getting Started
+Frontend-only studio app for L'Élixir de Miin: interactive agenda, appointment management, public booking portal and management modules. All data is **simulated** and stored in the browser (`localStorage`). There is no backend, authentication, real payments or real messaging.
 
-First, run the development server:
+Spec: [`docs/elixir-studio-prompt.md`](docs/elixir-studio-prompt.md) · Progress log: [`odd/tasks/elixir-studio-p0.md`](odd/tasks/elixir-studio-p0.md)
+
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3000 → redirects to /agenda
+pnpm test         # vitest: availability, pricing, payments, booking idempotency
+pnpm typecheck    # tsc --noEmit
+pnpm lint
+pnpm build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Routes
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Route | Status |
+|---|---|
+| `/agenda` | Week (default), day, month, list, by professional and by cabin views; drag to move, drag the bottom edge to resize, click a free slot to create, blocks/breaks/days off, filters, now indicator |
+| `/reservaciones` | Pending / confirmed / completed / cancelled / all tabs over appointments; filters by date, source and text; confirm and reject |
+| `/reservar` → `/reservar/confirmacion` | Public mobile-first booking wizard (no studio sidebar), folio confirmation |
+| `/dashboard`, `/clientes`, `/clientes/[id]`, `/tratamientos`, `/profesionales`, `/recursos`, `/configuracion` | Management modules |
+| `/ventas`, `/caja`, `/inventario`, `/reportes`, `/promociones`, `/fidelizacion` | Pending (phases 3–4). Each page states its planned scope |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Global: collapsible sidebar (sheet on mobile), Ctrl/Cmd+K command palette, appointment editor and detail sheet available from every studio page.
 
-## Learn More
+## Architecture
 
-To learn more about Next.js, take a look at the following resources:
+```text
+app/(studio)/…        studio routes (sidebar layout)
+app/(public)/…        public portal (own layout)
+features/<domain>/    UI per domain (agenda, appointments, booking, clients, …)
+lib/domain/           business rules: availability, pricing, payments, status transitions
+lib/queries.ts        TanStack Query hooks + mutation helper
+mocks/db.ts           localStorage database (schema version, recovery, serialized writes)
+mocks/seed/           reproducible seed with dates relative to today
+mocks/repositories/   async typed repositories (swap for HTTP later)
+stores/               Zustand, UI state only
+types/domain.ts       domain model
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Mock persistence
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- One source of truth: `mocks/db.ts` stores the whole demo database under `elixir-studio:db`. TanStack Query only caches it; Zustand only holds UI state (open dialogs, agenda view and filters).
+- Writes go through a serialized queue and always start from the latest stored copy. Every write is validated again on save: availability, pricing, status transitions and idempotency.
+- Schema version check: corrupt or outdated data is backed up under `elixir-studio:db-corrupt:<timestamp>`, the seed is restored and a toast says so.
+- Other tabs on the same origin trigger cache invalidation through the `storage` event. There is no cross-device sync and no transactional consistency between devices.
+- Restore the seed from the sidebar user menu or **Configuración**. A confirmation is required first.
+- `localStorage` is never read during SSR. Data loads after mount, behind loading states.
 
-## Deploy on Vercel
+### Business rules (`lib/domain`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Intervals are half-open `[start, end)`**, so back-to-back appointments are allowed when there are no buffers.
+- **Professional time** = `[start − prep − travel, end + cleanup + travel)`. **Cabin time** = `[start − prep, end + cleanup)`, only for in-studio visits. Home visits block travel time but never a cabin.
+- Cancelled appointments never block time. When an appointment is edited, it is excluded from its own check.
+- These rules are checked: working hours, schedule breaks, time blocks (team, professional or resource), professional authorization, modality, and eligible, active, exclusive resources.
+- The portal and the agenda use the same `findAvailableSlots` / `checkAvailability`.
+- Money is stored as integer cents (MXN). Appointments keep a price snapshot, so editing the catalog later does not change past appointments.
+- Payments carry an idempotency key, so a double click never creates a duplicate. A payment can never exceed the balance, and a refund can never exceed the amount paid. Public bookings are idempotent by booking key.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Data notes
+
+- The catalog was verified against <https://www.elixirdemiin.com/> on 2026-12-03: all 12 treatment names, descriptions and prices, plus the Dermapen variants. Durations, buffers, resources, professionals, clients and appointments are **demo data**.
+- Clients, addresses and aesthetic profiles are fictitious. Consents are prototypes, not legal documents.
+
+## Known limitations
+
+- Times use the browser's local time zone. The business time zone is stored in settings but not applied yet.
+- Each appointment reserves at most one resource (a cabin). Equipment such as Dermapen is listed but not reserved per appointment.
+- Phase 3–4 modules (sales, cash register, inventory, loyalty, promotions, reports) are not implemented yet.
