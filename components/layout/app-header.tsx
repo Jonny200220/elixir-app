@@ -1,10 +1,10 @@
 "use client"
 
+import { Suspense } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useMemo } from "react"
 import { useTheme } from "next-themes"
-import { endOfDay, startOfDay } from "date-fns"
+import { isToday } from "date-fns"
 import { Bell, CalendarPlus, Lock, Moon, Plus, Search, Sun } from "lucide-react"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -65,14 +65,11 @@ function Breadcrumbs() {
 
 /** Notifications derived from real demo data: today's appointments waiting for confirmation. */
 function Notifications() {
-  const range = useMemo(() => {
-    const now = new Date()
-    return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() }
-  }, [])
-  const appointments = useAppointments(range)
+  // No `new Date()` during render: data only exists on the client, after mount.
+  const appointments = useAppointments()
   const clients = useClients()
   const openDetail = useUIStore((s) => s.openDetail)
-  const pending = (appointments.data ?? []).filter((a) => a.status === "pending")
+  const pending = (appointments.data ?? []).filter((a) => a.status === "pending" && isToday(new Date(a.start)))
   const clientName = (id: string) => {
     const c = clients.data?.find((x) => x.id === id)
     return c ? fullName(c) : "Cliente"
@@ -136,7 +133,9 @@ export function AppHeader() {
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur-none md:px-4">
       <SidebarTrigger aria-label="Mostrar u ocultar navegación" />
       <Separator orientation="vertical" className="mx-1 h-5" />
-      <Breadcrumbs />
+      <Suspense fallback={<span className="text-sm text-muted-foreground">Studio</span>}>
+        <Breadcrumbs />
+      </Suspense>
       <div className="ml-auto flex items-center gap-1">
         <Button variant="outline" size="sm" className="hidden w-56 justify-start text-muted-foreground md:inline-flex" onClick={() => setPaletteOpen(true)}>
           <Search /> Buscar…
