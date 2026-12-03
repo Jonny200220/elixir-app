@@ -21,13 +21,13 @@ The master spec is `docs/elixir-studio-prompt.md` (sections §1–§27). Require
 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
-| T0 | S1 | inline | done | `9349e68` preset baseline, shadcn components + deps |
-| T1 | S1, S2, S8 | inline | in progress | domain types, money, availability + tests, storage, seed, repos, queries |
-| T2 | S1 | inline | pending | providers, app shell, command palette |
-| T3 | S3, S4, S6 | inline | pending | agenda, appointment form/detail, blocks, reservaciones |
-| T4 | S5 | delegated (parallel) | pending | public booking wizard + confirmation |
-| T5 | S7 | delegated (parallel) | pending | clientes, tratamientos, profesionales, recursos, dashboard basics |
-| T6 | S8 | inline | pending | lint, typecheck, test, build, README |
+| T0 | S1 | inline | done | `9349e68` preset baseline, `02c38a9` shadcn components + deps |
+| T1 | S1, S2, S8 | inline | done | `bb492e0`; RED observed for availability/pricing/payments/status (modules missing), GREEN 28/28; ops tests written after impl |
+| T2 | S1 | inline | done | `47617e3` theme tokens, providers, shell, Ctrl+K, pending pages; `57cfae1` prerender fixes |
+| T3 | S3, S4, S6 | inline | done | `5c29222` agenda views, drag/resize, editor, detail, blocks, reservaciones |
+| T4 | S5 | delegated (parallel: disjoint surface) | done | `142c0e6` booking wizard + confirmation |
+| T5 | S7 | delegated (parallel: disjoint surface) | done | `b3d3a66` dashboard, clientes, tratamientos, profesionales, recursos, configuración |
+| T6 | S8 | inline | done (browser check pending) | tsc 0 errors; eslint app code 0; vitest 39/39; `pnpm build` OK (21 routes); README |
 
 ## Log
 
@@ -36,3 +36,6 @@ The master spec is `docs/elixir-studio-prompt.md` (sections §1–§27). Require
 - L3: The installed preset is `base-maia` (Base UI primitives, `render` prop), not Radix as §2 states; kept as installed. No `src/` dir: root-level `app/`, `components/`, `features/`, `lib/`, `mocks/` follow the existing `@/*` alias.
 - L4: Calendar is custom-built (no FullCalendar): resource/professional views are premium in FullCalendar; custom grid avoids licensing.
 - L5: Times are interpreted in the browser's local time zone; the business time zone is stored in settings but not applied yet (documented limitation).
+- L6 (2026-12-03): Verification. `pnpm exec tsc --noEmit` clean; `pnpm exec eslint hooks app components features lib mocks stores types` clean (`pnpm lint` also reports 17 warnings in untracked user tooling `.agents/`); `pnpm test` 39/39; `pnpm build` success. Browser smoke test not possible: the connected Chrome cannot reach the local dev server. Routes return 200 via curl on the user's dev server (:3000).
+- L7: RDD assess (base c513df3, committed-only, untracked excluded) = high (`hot_path` lib/domain/payments.ts), review due; preflight STATUS requires an intended-untracked selection for user tooling dirs and the candidate is ~19.7k lines incl. lockfile/generated UI. Pending user decision. Next: phase 3 (ventas, caja, inventario).
+
