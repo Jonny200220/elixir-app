@@ -5,6 +5,23 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-calendar-offhours: var(--calendar-offhours);
+  --color-calendar-block: var(--calendar-block);
+  --color-calendar-now: var(--calendar-now);
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-confirmed: var(--status-confirmed);
+  --color-status-confirmed-foreground: var(--status-confirmed-foreground);
+  --color-status-arrived: var(--status-arrived);
+  --color-status-arrived-foreground: var(--status-arrived-foreground);
+  --color-status-in-progress: var(--status-in-progress);
+  --color-status-in-progress-foreground: var(--status-in-progress-foreground);
+  --color-status-completed: var(--status-completed);
+  --color-status-completed-foreground: var(--status-completed-foreground);
+  --color-status-cancelled: var(--status-cancelled);
+  --color-status-cancelled-foreground: var(--status-cancelled-foreground);
+  --color-status-no-show: var(--status-no-show);
+  --color-status-no-show-foreground: var(--status-no-show-foreground);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -49,72 +66,113 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.514 0.222 16.935);
-  --primary-foreground: oklch(0.969 0.015 12.422);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* L'Élixir de Miin palette (spec §4) mapped onto the preset's semantic tokens. */
+  --background: #fbf5f1;
+  --foreground: #2b1220;
+  --card: #fffcfa;
+  --card-foreground: #2b1220;
+  --popover: #fffcfa;
+  --popover-foreground: #2b1220;
+  --primary: #591e3e;
+  --primary-foreground: #fbf5f1;
+  --secondary: #f0e3e7;
+  --secondary-foreground: #3d1a2d;
+  --muted: #f4eae9;
+  --muted-foreground: #805b6d;
+  --accent: #f0e3e7;
+  --accent-foreground: #3d1a2d;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.823 0.12 346.018);
-  --chart-2: oklch(0.656 0.241 354.308);
-  --chart-3: oklch(0.592 0.249 0.584);
-  --chart-4: oklch(0.525 0.223 3.958);
-  --chart-5: oklch(0.459 0.187 3.815);
+  --border: #e7d1da;
+  --input: #e7d1da;
+  --ring: #a8728c;
+  --chart-1: #591e3e;
+  --chart-2: #a8728c;
+  --chart-3: #c9a27e;
+  --chart-4: #8a5a44;
+  --chart-5: #d8bfc9;
   --radius: 0.875rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.586 0.253 17.585);
-  --sidebar-primary-foreground: oklch(0.969 0.015 12.422);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f7eeea;
+  --sidebar-foreground: #2b1220;
+  --sidebar-primary: #591e3e;
+  --sidebar-primary-foreground: #fbf5f1;
+  --sidebar-accent: #efe0e3;
+  --sidebar-accent-foreground: #2b1220;
+  --sidebar-border: #e7d1da;
+  --sidebar-ring: #a8728c;
+
+  /* Appointment status tokens (text + color, never color alone). */
+  --status-pending: #fdf1dc;
+  --status-pending-foreground: #7a4b07;
+  --status-confirmed: #f0e3e7;
+  --status-confirmed-foreground: #591e3e;
+  --status-arrived: #def2ef;
+  --status-arrived-foreground: #145a52;
+  --status-in-progress: #e8e3f6;
+  --status-in-progress-foreground: #43307f;
+  --status-completed: #e2f1e3;
+  --status-completed-foreground: #24592a;
+  --status-cancelled: #eeeaeb;
+  --status-cancelled-foreground: #6b5b62;
+  --status-no-show: #fbe3e1;
+  --status-no-show-foreground: #8c2a22;
+
+  /* Agenda surfaces. */
+  --calendar-offhours: #f3e9e6;
+  --calendar-block: #ead8de;
+  --calendar-now: #c2410c;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.455 0.188 13.697);
-  --primary-foreground: oklch(0.969 0.015 12.422);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: #1a0f15;
+  --foreground: #f5e9ee;
+  --card: #23141c;
+  --card-foreground: #f5e9ee;
+  --popover: #23141c;
+  --popover-foreground: #f5e9ee;
+  --primary: #e2b3c9;
+  --primary-foreground: #2b1220;
+  --secondary: #33202a;
+  --secondary-foreground: #f5e9ee;
+  --muted: #2c1b24;
+  --muted-foreground: #c3a7b5;
+  --accent: #3a2430;
+  --accent-foreground: #f5e9ee;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.823 0.12 346.018);
-  --chart-2: oklch(0.656 0.241 354.308);
-  --chart-3: oklch(0.592 0.249 0.584);
-  --chart-4: oklch(0.525 0.223 3.958);
-  --chart-5: oklch(0.459 0.187 3.815);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.645 0.246 16.439);
-  --sidebar-primary-foreground: oklch(0.969 0.015 12.422);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: rgb(255 255 255 / 11%);
+  --input: rgb(255 255 255 / 15%);
+  --ring: #a8728c;
+  --chart-1: #e2b3c9;
+  --chart-2: #a8728c;
+  --chart-3: #c9a27e;
+  --chart-4: #d08f6f;
+  --chart-5: #7a4b63;
+  --sidebar: #1f121a;
+  --sidebar-foreground: #f5e9ee;
+  --sidebar-primary: #e2b3c9;
+  --sidebar-primary-foreground: #2b1220;
+  --sidebar-accent: #33202a;
+  --sidebar-accent-foreground: #f5e9ee;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #a8728c;
+
+  --status-pending: #3d2c10;
+  --status-pending-foreground: #f7d28f;
+  --status-confirmed: #3e2232;
+  --status-confirmed-foreground: #f0c6da;
+  --status-arrived: #123632;
+  --status-arrived-foreground: #9fe0d6;
+  --status-in-progress: #2a2348;
+  --status-in-progress-foreground: #c9bdf5;
+  --status-completed: #18331b;
+  --status-completed-foreground: #a8dcae;
+  --status-cancelled: #2c2629;
+  --status-cancelled-foreground: #b3a5ab;
+  --status-no-show: #3e1a17;
+  --status-no-show-foreground: #f4b2aa;
+
+  --calendar-offhours: #20131a;
+  --calendar-block: #3a2430;
+  --calendar-now: #fb923c;
 }
 
 @layer base {
@@ -128,3 +186,25 @@
     @apply font-sans;
   }
 }
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* Diagonal hatch for blocked time in the agenda. */
+.bg-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--calendar-block) 0 6px,
+    transparent 6px 12px
+  );
+}
+
