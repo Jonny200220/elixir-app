@@ -11,6 +11,12 @@ import type {
   Service,
 } from "@/types/domain"
 import { computePricing, suggestedDeposit, type PricingResult } from "@/lib/domain/pricing"
+import { serviceTiming } from "@/lib/domain/availability"
+
+export interface ServiceSelection {
+  serviceId: ID
+  variantId: ID | null
+}
 
 export type StepId = "service" | "modality" | "professional" | "datetime" | "contact" | "summary"
 
@@ -52,6 +58,7 @@ export interface SelectedSlot {
 export interface BookingDraft {
   serviceId: ID | null
   variantId: ID | null
+  additionalServices: ServiceSelection[]
   modality: AppointmentModality | null
   address: AddressDraft
   /** A specific professional or `"any"`. */
@@ -76,6 +83,7 @@ export const emptyAddress: AddressDraft = {
 export const initialDraft: BookingDraft = {
   serviceId: null,
   variantId: null,
+  additionalServices: [],
   modality: null,
   address: emptyAddress,
   professionalId: "any",
@@ -86,7 +94,7 @@ export const initialDraft: BookingDraft = {
 
 export type DraftAction =
   | { type: "service"; serviceId: ID }
-  | { type: "variant"; variantId: ID }
+  | { type: "variant"; serviceId: ID; variantId: ID }
   | { type: "modality"; modality: AppointmentModality }
   | { type: "address"; patch: Partial<AddressDraft> }
   | { type: "professional"; professionalId: ID | "any" }
@@ -98,10 +106,21 @@ export type DraftAction =
 export function draftReducer(state: BookingDraft, action: DraftAction): BookingDraft {
   switch (action.type) {
     case "service":
-      if (state.serviceId === action.serviceId) return state
-      return { ...state, serviceId: action.serviceId, variantId: null, modality: null, professionalId: "any", slot: null }
+      if (state.serviceId === action.serviceId) {
+        const [first, ...rest] = state.additionalServices
+        return { ...state, serviceId: first?.serviceId ?? null, variantId: first?.variantId ?? null, additionalServices: rest, modality: null, slot: null }
+      }
+      if (state.additionalServices.some((s) => s.serviceId === action.serviceId)) {
+        return { ...state, additionalServices: state.additionalServices.filter((s) => s.serviceId !== action.serviceId), modality: null, slot: null }
+      }
+      if (state.serviceId) {
+        return { ...state, additionalServices: [...state.additionalServices, { serviceId: action.serviceId, variantId: null }], modality: null, slot: null }
+      }
+      return { ...state, serviceId: action.serviceId, variantId: null, modality: null, slot: null }
     case "variant":
-      return { ...state, variantId: action.variantId, slot: null }
+      return action.serviceId === state.serviceId
+        ? { ...state, variantId: action.variantId, slot: null }
+        : { ...state, additionalServices: state.additionalServices.map((s) => s.serviceId === action.serviceId ? { ...s, variantId: action.variantId } : s), slot: null }
     case "modality":
       if (state.modality === action.modality) return state
       return { ...state, modality: action.modality, professionalId: "any", slot: null }
@@ -140,8 +159,39 @@ export function eligibleProfessionals<P extends BookableProfessional>(profession
   )
 }
 
+export function selectedServices(draft: Pick<BookingDraft, "serviceId" | "variantId" | "additionalServices">): ServiceSelection[] {
+  return draft.serviceId ? [{ serviceId: draft.serviceId, variantId: draft.variantId }, ...draft.additionalServices] : []
+}
+
+export function combinedServiceTiming(services: Service[], selections: ServiceSelection[]) {
+  const timings = selections.map((selection) => {
+    const service = services.find((s) => s.id === selection.serviceId)
+    if (!service) throw new Error(`Unknown service: ${selection.serviceId}`)
+    return serviceTiming(service, selection.variantId)
+  })
+  return {
+    durationMin: timings.reduce((total, timing) => total + timing.durationMin + timing.prepMin + timing.cleanupMin, 0)
+      - (timings[0]?.prepMin ?? 0) - (timings.at(-1)?.cleanupMin ?? 0),
+    prepMin: timings[0]?.prepMin ?? 0,
+    cleanupMin: timings.at(-1)?.cleanupMin ?? 0,
+  }
+}
+
+export function bookingPricingForServices(
+  services: Service[], selections: ServiceSelection[], modality: AppointmentModality, settings: BusinessSettings,
+): PricingResult {
+  const basePriceCents = selections.reduce((total, selection) => total + (services.find((s) => s.id === selection.serviceId)?.priceCents ?? 0), 0)
+  const variantDeltaCents = selections.reduce((total, selection) => {
+    const service = services.find((s) => s.id === selection.serviceId)
+    return total + (service?.variants.find((v) => v.id === selection.variantId)?.priceDeltaCents ?? 0)
+  }, 0)
+  const travelFeeCents = modality === "home" ? settings.defaultTravelFeeCents : 0
+  const totalCents = basePriceCents + variantDeltaCents + travelFeeCents
+  return computePricing({ basePriceCents, variantDeltaCents, travelFeeCents, depositCents: suggestedDeposit(totalCents, settings.depositPercent) })
+}
+
 /** Professional selection is temporarily hidden while Samantha handles public bookings. */
-export function visibleSteps(_eligibleCount: number | null): StepId[] {
+export function visibleSteps(): StepId[] {
   return ["service", "modality", "datetime", "contact", "summary"]
 }
 

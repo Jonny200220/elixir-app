@@ -26,6 +26,7 @@ import type {
   ServiceCategory,
 } from "@/types/domain"
 import { availableModalities, isBookableService } from "./booking-state"
+import type { ServiceSelection } from "./booking-state"
 import { buildPublicBookingInput, type PublicBookingRequest } from "./public-booking"
 
 export type PublicProfessional = Pick<Professional, "id" | "name" | "initials" | "color" | "specialties" | "serviceIds" | "modalities" | "active">
@@ -46,6 +47,7 @@ export interface PublicSlot {
 export interface PublicSlotQuery {
   serviceId: ID
   variantId: ID | null
+  additionalServices?: ServiceSelection[]
   modality: AppointmentModality
   professionalId: ID | "any"
   /** Calendar day in the business time zone, `yyyy-MM-dd`. */
@@ -98,8 +100,15 @@ export async function getPublicSlotsAction(q: PublicSlotQuery): Promise<ActionRe
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(q.date)
     if (!match) throw new DomainError("La fecha no es válida.")
     const catalog = await loadCatalog()
-    const service = catalog.services.find((s) => s.id === q.serviceId)
-    if (!service || !isBookableService(service) || !availableModalities(service, catalog.settings).includes(q.modality)) return []
+    const samantha = catalog.professionals.find((p) => p.active && p.name.trim().toLowerCase() === "samantha")
+    if (!samantha) return []
+    const selections = [{ serviceId: q.serviceId, variantId: q.variantId }, ...(q.additionalServices ?? [])]
+    if (selections.length > 10 || new Set(selections.map((s) => s.serviceId)).size !== selections.length) return []
+    if (selections.some(({ serviceId, variantId }) => {
+      const service = catalog.services.find((s) => s.id === serviceId)
+      return !service || !isBookableService(service) || !availableModalities(service, catalog.settings).includes(q.modality)
+        || (service.variants.length > 0 && !service.variants.some((v) => v.id === variantId))
+    })) return []
 
     const { settings } = catalog
     const dayStart = new TZDate(Number(match[1]), Number(match[2]) - 1, Number(match[3]), settings.timeZone)
@@ -112,8 +121,9 @@ export async function getPublicSlotsAction(q: PublicSlotQuery): Promise<ActionRe
     const slots = findAvailableSlots(ws, {
       serviceId: q.serviceId,
       variantId: q.variantId,
+      additionalServices: q.additionalServices,
       modality: q.modality,
-      professionalId: q.professionalId,
+      professionalId: samantha.id,
       date: dayStart,
       stepMin: settings.slotMinutes || 30,
       travelMin: q.modality === "home" ? settings.defaultTravelMinutes : 0,

@@ -9,7 +9,7 @@ S3. Hide the professional step, assign Samantha by default, and keep Camila as a
 S4. Send booking email notifications through Resend using collected email, and retain phone for future message/WhatsApp notifications; recommend a provider based on verified documentation. User: "El telefono y correo tienen que servir para mandar notificaciones por mensaje y correo. implementa resend para el envio de las notificaciones por correo y que me recomiendas para la notificaciones por mensaje o whatsapp? verifica, ya deberias de tener acceso al cli y las skills de resend". No production send is possible until a Resend API key and verified sender are configured.
 
 ## Tasks
-- [ ] T1 (S1; inline; pending): multi-service selection, aggregate availability, server validation/persistence, tests; commit pending.
+- [x] T1 (S1; inline; implemented): multi-service selection, aggregate availability, server validation/persistence, tests; commit pending.
 - [x] T2 (S2-S3; inline; implemented): simplify address and professional steps, Samantha/demo catalog, tests; commit pending.
 - [ ] T3 (S4; inline; pending): Resend transactional notification integration, configuration guidance, tests; commit pending.
 
@@ -19,3 +19,5 @@ L2 (2026-12-04): "Si" confirmed replacing Valeria with Samantha, retaining Camil
 L3 (2026-12-04): Local inspection found one-service appointments and no notification sender. Resend CLI and `RESEND_API_KEY` are absent; only the Resend skills are installed. Existing unrelated skill files and `skills-lock.json` changes must be preserved.
 L4 (2026-12-04): Chose one feature branch and future single-PR delivery to avoid a chain decision for this coherent booking change; no PR or remote operation is authorized.
 L5 (2026-12-04): T2 RED: `vitest run features/booking/booking-state.test.ts` failed because professional step remained visible. GREEN: 7 focused tests and 55 full-suite tests passed. `tsc --noEmit` failed in pre-existing generated `.next/types/validator.ts` due missing `app/page.js` and `__InvalidParamMatchingKeys`. Regenerated `supabase/seed.sql`; this insert-only seed does not update existing database rows.
+L6 (2026-12-04): T2 commit `50db2b0`. Native risk assessment initially could not exclude unrelated untracked skill files; explicit exclusion assessed `medium`, `review_due=false` (`under_budget`). No review started.
+L7 (2026-12-04): T1 RED: new aggregate timing and booking tests failed as expected. GREEN: 32 focused tests, 59 full-suite tests, and `tsc --noEmit` passed after `next typegen` refreshed stale generated route types. ESLint had only an unused-parameter warning, subsequently removed. A combined booking persists one appointment whose interval includes every selected service and intermediate buffers; the first service's resource is held throughout, and Samantha's professional interval blocks overlapping work.

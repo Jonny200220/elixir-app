@@ -119,6 +119,20 @@ describe("checkAvailability", () => {
 })
 
 describe("findAvailableSlots", () => {
+  it("does not offer a start that overlaps another appointment during a second service", () => {
+    const data = makeData({ appointments: [makeAppointment({
+      start: at(12).toISOString(), end: at(13).toISOString(), resourceId: "res-2",
+    })] })
+    const slots = findAvailableSlots(data, {
+      serviceId: "svc-facial", variantId: null,
+      additionalServices: [{ serviceId: "svc-massage", variantId: null }],
+      modality: "studio", professionalId: "pro-a", date: MONDAY,
+      stepMin: 60, travelMin: 0, now: new Date(2026, 11, 1),
+    })
+    expect(slots.some((slot) => slot.start.getHours() === 10 && slot.end.getHours() === 12)).toBe(true)
+    expect(slots.some((slot) => slot.start.getHours() === 11)).toBe(false)
+  })
+
   it("returns only valid start times and auto-assigns a free resource", () => {
     const data = makeData({ appointments: [makeAppointment()] }) // pro-a 10–11
     const slots = findAvailableSlots(data, {

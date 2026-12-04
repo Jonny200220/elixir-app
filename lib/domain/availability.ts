@@ -293,6 +293,7 @@ export function serviceTiming(service: Service, variantId: ID | null): ServiceTi
 export interface SlotQuery {
   serviceId: ID
   variantId: ID | null
+  additionalServices?: { serviceId: ID; variantId: ID | null }[]
   modality: AppointmentModality
   professionalId: ID | "any"
   date: Date
@@ -314,12 +315,20 @@ export interface AvailableSlot {
 export function findAvailableSlots(data: AvailabilityData, q: SlotQuery): AvailableSlot[] {
   const service = data.services.find((s) => s.id === q.serviceId)
   if (!service || !service.active) return []
-  const timing = serviceTiming(service, q.variantId)
+  const selections = [{ serviceId: q.serviceId, variantId: q.variantId }, ...(q.additionalServices ?? [])]
+  if (new Set(selections.map((s) => s.serviceId)).size !== selections.length) return []
+  const selected = selections.map((s) => data.services.find((service) => service.id === s.serviceId))
+  if (selected.some((s) => !s?.active || !s.modalities.includes(q.modality))) return []
+  const timings = selections.map((s, i) => serviceTiming(selected[i]!, s.variantId))
+  const timing = {
+    durationMin: timings.reduce((sum, t) => sum + t.durationMin + t.prepMin + t.cleanupMin, 0) - timings[0].prepMin - timings.at(-1)!.cleanupMin,
+    prepMin: timings[0].prepMin,
+    cleanupMin: timings.at(-1)!.cleanupMin,
+  }
   const pros = data.professionals.filter(
     (p) =>
       p.active &&
-      p.serviceIds.includes(service.id) &&
-      service.professionalIds.includes(p.id) &&
+      selected.every((s) => s && p.serviceIds.includes(s.id) && s.professionalIds.includes(p.id) && p.modalities.includes(q.modality)) &&
       (q.professionalId === "any" || p.id === q.professionalId),
   )
   const earliest = (q.now ?? new Date()).getTime() + (q.leadMin ?? 0) * MINUTE

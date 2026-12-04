@@ -222,6 +222,8 @@ export type AddressSnapshot = Omit<ClientAddress, "id" | "label">
 export interface AppointmentPricing {
   serviceName: string
   variantName: string | null
+  /** Snapshot of a multi-service public booking; absent on existing appointments. */
+  services?: { serviceId: ID; variantId: ID | null; name: string; variantName: string | null; priceCents: Cents }[]
   basePriceCents: Cents
   discountCents: Cents
   travelFeeCents: Cents
@@ -250,7 +252,7 @@ export interface Appointment {
   source: AppointmentSource
   pricing: AppointmentPricing
   notes: string
-  reminders: { whatsapp: boolean; email: boolean; hoursBefore: number }
+  reminders: { whatsapp: boolean; email: boolean; hoursBefore: number; phoneTo?: string; emailTo?: string }
   statusHistory: AppointmentStatusHistory[]
   changes: AppointmentChange[]
   /** Idempotency key for public bookings: the same key never creates two appointments. */

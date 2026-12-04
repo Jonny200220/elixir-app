@@ -16,7 +16,7 @@ import type {
   PaymentKind,
   PaymentMethod,
 } from "@/types/domain"
-import { checkAvailability, pickResource, type Conflict } from "@/lib/domain/availability"
+import { checkAvailability, pickResource, serviceTiming, type Conflict } from "@/lib/domain/availability"
 import { computePricing, PricingError } from "@/lib/domain/pricing"
 import { derivePaymentStatus, planPayment, PaymentError } from "@/lib/domain/payments"
 import { canTransition, isEditable, STATUS_LABEL } from "@/lib/domain/appointment-status"
@@ -42,6 +42,8 @@ export interface AppointmentInput {
   client: ClientRef
   serviceId: ID
   variantId: ID | null
+  /** Additional public-booking services share one contiguous appointment interval. */
+  serviceItems?: { serviceId: ID; variantId: ID | null }[]
   professionalId: ID
   /** `"auto"` picks the first free eligible resource. */
   resourceId: ID | null | "auto"
@@ -50,6 +52,8 @@ export interface AppointmentInput {
   travelMin: number
   start: string
   durationMin: number
+  prepMin?: number
+  cleanupMin?: number
   status: AppointmentStatus
   source: AppointmentSource
   /** Overrides the catalog price (allowed in the demo). */
@@ -110,10 +114,29 @@ function priceFor(db: DemoDatabase, input: AppointmentInput) {
   const service = db.services.find((s) => s.id === input.serviceId)
   if (!service) throw new DomainError("El tratamiento no existe.")
   const variant = service.variants.find((v) => v.id === input.variantId) ?? null
+  const professional = db.professionals.find((p) => p.id === input.professionalId)
+  const items = input.serviceItems?.map(({ serviceId, variantId }) => {
+    const itemService = db.services.find((s) => s.id === serviceId)
+    if (!itemService?.active || !itemService.modalities.includes(input.modality)) throw new DomainError("Uno de los tratamientos ya no está disponible.")
+    if (!itemService.professionalIds.includes(input.professionalId) || !professional?.serviceIds.includes(serviceId)) throw new DomainError("La profesional no atiende uno de los tratamientos.")
+    const itemVariant = itemService.variants.find((v) => v.id === variantId) ?? null
+    if (variantId && !itemVariant) throw new DomainError("Una variante ya no está disponible.")
+    return { serviceId, variantId, name: itemService.name, variantName: itemVariant?.name ?? null, priceCents: itemService.priceCents + (itemVariant?.priceDeltaCents ?? 0), timing: serviceTiming(itemService, variantId) }
+  })
+  if (items && (items.length < 2 || input.serviceItems?.[0].serviceId !== input.serviceId || input.serviceItems?.[0].variantId !== input.variantId)) {
+    throw new DomainError("La selección de rituales no es válida.")
+  }
+  if (items) {
+    const duration = items.reduce((sum, item) => sum + item.timing.durationMin + item.timing.prepMin + item.timing.cleanupMin, 0)
+      - items[0].timing.prepMin - items.at(-1)!.timing.cleanupMin
+    if (duration !== input.durationMin || items[0].timing.prepMin !== input.prepMin || items.at(-1)!.timing.cleanupMin !== input.cleanupMin) {
+      throw new DomainError("La duración de los rituales cambió. Vuelve a elegir un horario.")
+    }
+  }
   try {
     const p = computePricing({
-      basePriceCents: input.basePriceCents ?? service.priceCents,
-      variantDeltaCents: variant?.priceDeltaCents ?? 0,
+      basePriceCents: items ? items.reduce((sum, item) => sum + item.priceCents, 0) : (input.basePriceCents ?? service.priceCents),
+      variantDeltaCents: items ? 0 : (variant?.priceDeltaCents ?? 0),
       discountCents: input.discountCents,
       travelFeeCents: input.modality === "home" ? input.travelFeeCents : 0,
       depositCents: input.depositCents,
@@ -122,9 +145,13 @@ function priceFor(db: DemoDatabase, input: AppointmentInput) {
       service,
       variant,
       pricing: {
-        serviceName: service.name,
-        variantName: variant?.name ?? null,
-        basePriceCents: input.basePriceCents ?? service.priceCents,
+        serviceName: items ? items.map((item) => item.name).join(" + ") : service.name,
+        variantName: items ? null : (variant?.name ?? null),
+        services: items?.map((item) => ({
+          serviceId: item.serviceId, variantId: item.variantId, name: item.name,
+          variantName: item.variantName, priceCents: item.priceCents,
+        })),
+        basePriceCents: items ? items.reduce((sum, item) => sum + item.priceCents, 0) : (input.basePriceCents ?? service.priceCents),
         discountCents: p.discountCents,
         travelFeeCents: p.travelFeeCents,
         totalCents: p.totalCents,
@@ -178,8 +205,8 @@ export function createAppointmentIn(db: DemoDatabase, input: AppointmentInput, n
       modality: input.modality,
       start,
       durationMin: input.durationMin,
-      prepMin: service.prepMin,
-      cleanupMin: service.cleanupMin,
+      prepMin: input.prepMin ?? service.prepMin,
+      cleanupMin: input.cleanupMin ?? service.cleanupMin,
       travelMin,
     })
     if (picked === undefined) throw new DomainError("No hay cabina o recurso disponible en ese horario.")
@@ -203,8 +230,8 @@ export function createAppointmentIn(db: DemoDatabase, input: AppointmentInput, n
     travelMin,
     start: start.toISOString(),
     end: new Date(start.getTime() + input.durationMin * MINUTE).toISOString(),
-    prepMin: service.prepMin,
-    cleanupMin: service.cleanupMin,
+    prepMin: input.prepMin ?? service.prepMin,
+    cleanupMin: input.cleanupMin ?? service.cleanupMin,
     status: input.status,
     paymentStatus: "pending",
     source: input.source,

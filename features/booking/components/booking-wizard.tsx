@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "lucide-react"
 import { DomainError } from "@/lib/data/api"
-import { serviceTiming } from "@/lib/domain/availability"
 import { errorMessage } from "@/lib/queries"
 import { createPublicBookingAction } from "../public-actions"
 import type { PublicBookingRequest } from "../public-booking"
@@ -16,11 +15,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ErrorState } from "@/components/shared/empty-state"
 import {
   availableModalities,
-  bookingPricing,
+  bookingPricingForServices,
+  combinedServiceTiming,
   draftReducer,
   eligibleProfessionals,
   initialDraft,
   isBookableService,
+  selectedServices,
   STEP_LABEL,
   toAddressSnapshot,
   visibleSteps,
@@ -55,11 +56,13 @@ export function BookingWizard() {
   const firstRender = useRef(true)
 
   const bookable = useMemo(() => (catalog.data?.services ?? []).filter(isBookableService), [catalog.data])
+  const selections = selectedServices(draft)
+  const chosenServices = selections.map((selection) => bookable.find((s) => s.id === selection.serviceId)).filter((s): s is (typeof bookable)[number] => Boolean(s))
   const service = bookable.find((s) => s.id === draft.serviceId) ?? null
-  const modalities = service && catalog.data ? availableModalities(service, catalog.data.settings) : []
+  const modalities = service && catalog.data ? availableModalities(service, catalog.data.settings).filter((modality) => chosenServices.every((s) => availableModalities(s, catalog.data!.settings).includes(modality))) : []
   const eligible =
-    service && draft.modality && catalog.data ? eligibleProfessionals(catalog.data.professionals, service, draft.modality) : null
-  const steps = visibleSteps(eligible ? eligible.length : null)
+    service && draft.modality && catalog.data ? catalog.data.professionals.filter((p) => chosenServices.every((s) => eligibleProfessionals([p], s, draft.modality!).length > 0)) : null
+  const steps = visibleSteps()
   const index = Math.max(0, steps.indexOf(step))
 
   // Public professional selection is temporarily disabled; Samantha takes every booking.
@@ -104,7 +107,10 @@ export function BookingWizard() {
     let message: string | undefined
     if (current === "service") {
       if (!service) message = "Elige un ritual para continuar."
-      else if (service.variants.length > 0 && !service.variants.some((v) => v.id === draft.variantId)) {
+      else if (selections.some((selection) => {
+        const selected = bookable.find((s) => s.id === selection.serviceId)
+        return selected?.variants.length && !selected.variants.some((v) => v.id === selection.variantId)
+      })) {
         message = "Elige una variante del ritual."
       }
     } else if (current === "modality") {
@@ -152,18 +158,22 @@ export function BookingWizard() {
   const pros = catalog.data.professionals
   const summary: SummaryModel | null = (() => {
     if (!service || !draft.modality || !draft.slot) return null
-    const timing = serviceTiming(service, draft.variantId)
+    const timing = combinedServiceTiming(chosenServices, selections)
     const start = new Date(draft.slot.start)
     return {
-      serviceName: service.name,
-      variantName: service.variants.find((v) => v.id === draft.variantId)?.name ?? null,
+      serviceName: chosenServices.map((s) => s.name).join(" + "),
+      variantName: selections.length === 1 ? service.variants.find((v) => v.id === draft.variantId)?.name ?? null : null,
+      services: selections.map((selection) => {
+        const item = chosenServices.find((s) => s.id === selection.serviceId)!
+        return { name: item.name, variantName: item.variants.find((v) => v.id === selection.variantId)?.name ?? null }
+      }),
       start,
       end: new Date(start.getTime() + timing.durationMin * 60_000),
       professionalName: pros.find((p) => p.id === draft.slot!.professionalId)?.name ?? "",
       professionalAssigned: professionalId === "any",
       modality: draft.modality,
       address: draft.modality === "home" ? toAddressSnapshot(draft.address) : null,
-      pricing: bookingPricing(service, draft.variantId, draft.modality, cfg),
+      pricing: bookingPricingForServices(chosenServices, selections, draft.modality, cfg),
       depositPercent: cfg.depositPercent,
     }
   })()
@@ -179,6 +189,7 @@ export function BookingWizard() {
     create.mutate({
       serviceId: service.id,
       variantId: draft.variantId,
+      additionalServices: draft.additionalServices,
       modality: draft.modality,
       professionalId: draft.slot.professionalId,
       start: draft.slot.start,
@@ -231,14 +242,9 @@ export function BookingWizard() {
             categories={catalog.data.categories}
             serviceId={draft.serviceId}
             variantId={draft.variantId}
-            onService={(serviceId) => {
-              dispatch({ type: "service", serviceId })
-              // Preselect the modality when the service offers only one.
-              const picked = bookable.find((s) => s.id === serviceId)
-              const options = picked ? availableModalities(picked, cfg) : []
-              if (options.length === 1) dispatch({ type: "modality", modality: options[0] })
-            }}
-            onVariant={(variantId) => dispatch({ type: "variant", variantId })}
+            additionalServices={draft.additionalServices}
+            onService={(serviceId) => dispatch({ type: "service", serviceId })}
+            onVariant={(serviceId, variantId) => dispatch({ type: "variant", serviceId, variantId })}
             error={stepError}
           />
         ) : null}
@@ -269,6 +275,7 @@ export function BookingWizard() {
             settings={cfg}
             serviceId={service.id}
             variantId={draft.variantId}
+            additionalServices={draft.additionalServices}
             modality={draft.modality}
             professionalId={professionalId}
             date={draft.date}
