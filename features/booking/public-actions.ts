@@ -10,7 +10,7 @@ import { findAvailableSlots } from "@/lib/domain/availability"
 import { getAdminClient } from "@/lib/supabase/admin"
 import * as m from "@/lib/data/mappers"
 import type { ActionResult } from "@/lib/data/result"
-import { createAppointment } from "@/lib/data/server/appointments"
+import { createAppointmentWithOutcome } from "@/lib/data/server/appointments"
 import { runAction } from "@/lib/data/server/run"
 import { check, loadWorkingSet } from "@/lib/data/server/working-set"
 import { DomainError } from "@/mocks/repositories/appointment-ops"
@@ -29,6 +29,7 @@ import { availableModalities, isBookableService } from "./booking-state"
 import type { ServiceSelection } from "./booking-state"
 import { buildPublicBookingInput, type PublicBookingRequest } from "./public-booking"
 import { bookingEmailFromAppointment, sendBookingConfirmationEmail } from "./booking-email"
+import { bookingWhatsappFromAppointment, sendSandboxBookingWhatsapp } from "./booking-whatsapp"
 
 export type PublicProfessional = Pick<Professional, "id" | "name" | "initials" | "color" | "specialties" | "serviceIds" | "modalities" | "active">
 
@@ -141,13 +142,23 @@ export async function createPublicBookingAction(request: PublicBookingRequest): 
   return runAction(async () => {
     const catalog = await loadCatalog()
     const input = buildPublicBookingInput(catalog, request, new Date())
-    const appointment = await createAppointment(input)
-    const notification = bookingEmailFromAppointment(appointment, catalog.settings.timeZone)
-    if (notification && Date.now() - new Date(appointment.createdAt).getTime() < 5 * 60_000) {
-      try {
-        await sendBookingConfirmationEmail(notification)
-      } catch (error) {
-        console.error("Booking email delivery failed", error)
+    const { appointment, created } = await createAppointmentWithOutcome(input)
+    if (created) {
+      const email = bookingEmailFromAppointment(appointment, catalog.settings.timeZone)
+      if (email) {
+        try {
+          await sendBookingConfirmationEmail(email)
+        } catch (error) {
+          console.error("Booking email delivery failed", error)
+        }
+      }
+      const whatsapp = bookingWhatsappFromAppointment(appointment, catalog.settings.timeZone)
+      if (whatsapp) {
+        try {
+          await sendSandboxBookingWhatsapp(whatsapp)
+        } catch (error) {
+          console.error("Sandbox WhatsApp delivery failed", error)
+        }
       }
     }
     return { folio: appointment.folio, bookingKey: request.bookingKey }

@@ -53,9 +53,14 @@ async function commit<T>(ws: WorkingSet, run: (ws: WorkingSet) => T): Promise<T>
  * appointment that already exists instead of creating a second one.
  */
 export async function createAppointment(input: AppointmentInput): Promise<Appointment> {
+  return (await createAppointmentWithOutcome(input)).appointment
+}
+
+/** Identify the request that actually inserted the booking before sending non-idempotent notifications. */
+export async function createAppointmentWithOutcome(input: AppointmentInput): Promise<{ appointment: Appointment; created: boolean }> {
   if (input.bookingKey) {
     const existing = await findByBookingKey(input.bookingKey)
-    if (existing) return existing
+    if (existing) return { appointment: existing, created: false }
   }
   const ws = await loadWorkingSet(getAdminClient(), {
     windows: [windowOf(input.start, input.durationMin)],
@@ -64,13 +69,14 @@ export async function createAppointment(input: AppointmentInput): Promise<Appoin
     reserveFolio: true,
   })
   try {
-    return await commit(ws, (db) => createAppointmentIn(db, input, new Date()))
+    const appointment = await commit(ws, (db) => createAppointmentIn(db, input, new Date()))
+    return { appointment, created: true }
   } catch (error) {
     // Lost a race against the same booking key: return the winner.
     const e = error as { code?: string; message?: string }
     if (input.bookingKey && e.code === "23505" && e.message?.includes("booking_key")) {
       const existing = await findByBookingKey(input.bookingKey)
-      if (existing) return existing
+      if (existing) return { appointment: existing, created: false }
     }
     throw error
   }
