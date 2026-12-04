@@ -4,7 +4,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "lucide-react"
-import { api, DomainError, type AppointmentInput } from "@/mocks/repositories"
+import { api, DomainError, type AppointmentInput } from "@/lib/data/api"
 import { serviceTiming } from "@/lib/domain/availability"
 import {
   errorMessage,

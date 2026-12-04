@@ -8,7 +8,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationOptions } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { ID } from "@/types/domain"
-import { api, DomainError, type AppointmentRange } from "@/mocks/repositories"
+import { api, DomainError, type AppointmentRange } from "@/lib/data/api"
 
 export const queryKeys = {
   all: ["demo"] as const,

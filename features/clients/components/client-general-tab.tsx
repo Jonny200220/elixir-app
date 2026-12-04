@@ -10,7 +10,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useDemoMutation } from "@/lib/queries"
 import { formatDate } from "@/lib/format"
 import { FormField, invalidProps } from "@/features/services/components/form-bits"

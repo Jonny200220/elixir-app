@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Database, RotateCcw, ShieldAlert } from "lucide-react"
+import { Database, ShieldAlert } from "lucide-react"
 import type { BusinessSettings } from "@/types/domain"
 import { PageContainer, PageHeader } from "@/components/shared/page-header"
 import { ErrorState } from "@/components/shared/empty-state"
@@ -12,10 +12,9 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { queryKeys, useDemoMutation, useSettings } from "@/lib/queries"
 import { centsToPesos, formatDateTime, pesosToCents } from "@/lib/format"
-import { useResetDemo } from "@/components/layout/reset-demo-dialog"
 import { FormField, invalidProps, parseInteger } from "@/features/services/components/form-bits"
 
 const TIME_ZONES: Record<string, string> = {
@@ -109,11 +108,10 @@ function validate(d: Draft): { errors: Errors; patch?: Partial<BusinessSettings>
 export function SettingsPage() {
   const settings = useSettings()
   const meta = useQuery({ queryKey: [...queryKeys.all, "meta"], queryFn: api.settings.meta })
-  const { openReset, dialog } = useResetDemo()
 
   return (
     <PageContainer>
-      <PageHeader title="Configuración" description="Datos del negocio, agenda, modalidades y políticas de reservación de la demostración." />
+      <PageHeader title="Configuración" description="Datos del negocio, agenda, modalidades y políticas de reservación." />
 
       {settings.error ? (
         <ErrorState message="No se pudo cargar la configuración." onRetry={() => void settings.refetch()} />
@@ -123,27 +121,22 @@ export function SettingsPage() {
           <Skeleton className="h-72" />
         </div>
       ) : (
-        <SettingsForm key={meta.data?.seededAt ?? "loading"} settings={settings.data} />
+        <SettingsForm key={meta.data?.updatedAt ?? "loading"} settings={settings.data} />
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Database className="size-4" aria-hidden /> Datos de demostración
+              <Database className="size-4" aria-hidden /> Base de datos
             </CardTitle>
-            <CardDescription>Todo se guarda en este navegador; no hay servidor ni base de datos real.</CardDescription>
+            <CardDescription>Los datos se guardan en Supabase y se comparten entre todos los dispositivos del equipo.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-              <dt className="text-muted-foreground">Versión del esquema</dt>
-              <dd className="tabular-nums">{meta.data ? meta.data.schemaVersion : "…"}</dd>
-              <dt className="text-muted-foreground">Semilla cargada</dt>
-              <dd>{meta.data ? formatDateTime(meta.data.seededAt) : "…"}</dd>
+              <dt className="text-muted-foreground">Configuración actualizada</dt>
+              <dd>{meta.data?.updatedAt ? formatDateTime(meta.data.updatedAt) : "…"}</dd>
             </dl>
-            <Button variant="destructive" className="w-fit" onClick={openReset}>
-              <RotateCcw data-icon="inline-start" /> Restaurar datos de demostración
-            </Button>
           </CardContent>
         </Card>
         <Card>
@@ -151,15 +144,14 @@ export function SettingsPage() {
             <CardTitle className="flex items-center gap-2">
               <ShieldAlert className="size-4" aria-hidden /> Usuarios y permisos
             </CardTitle>
-            <CardDescription>Simulados.</CardDescription>
+            <CardDescription>Administración y profesionales.</CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Esta demo no tiene inicio de sesión. Los roles y permisos son simulados y no constituyen seguridad real: cualquier persona con acceso a este
-            navegador puede ver y modificar los datos. Métodos de pago, notificaciones y zonas de atención se configurarán en fases posteriores.
+            La administración ve y gestiona todo. Cada profesional ve solo su agenda, sus citas y los clientes que atiende. Las cuentas del equipo se
+            crean en Supabase (Authentication) y se les asigna un rol en la tabla de perfiles.
           </CardContent>
         </Card>
       </div>
-      {dialog}
     </PageContainer>
   )
 }

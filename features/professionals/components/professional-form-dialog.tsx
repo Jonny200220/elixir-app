@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useDemoMutation } from "@/lib/queries"
 import { initials as toInitials } from "@/lib/format"
 import { MODALITY_LABEL } from "@/lib/domain/appointment-status"

@@ -61,7 +61,7 @@ export type Database = {
           prep_min?: number
           pricing: NonNullable<Json>
           professional_id: string
-          professional_range: unknown
+          professional_range?: unknown
           reminders: NonNullable<Json>
           resource_id?: string | null
           resource_range?: unknown
@@ -500,7 +500,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      next_appointment_folio: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      sync_appointment_folio_seq: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

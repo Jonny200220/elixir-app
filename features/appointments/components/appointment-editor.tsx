@@ -23,7 +23,7 @@ import { computePricing, PricingError } from "@/lib/domain/pricing"
 import { formatMoney, fromDateTimeInputs, fullName, pesosToCents, toDateInput, toTimeInput } from "@/lib/format"
 import { errorMessage, useAvailabilitySnapshot, useClients, useDemoMutation } from "@/lib/queries"
 import { cn } from "@/lib/utils"
-import { api, type AppointmentInput } from "@/mocks/repositories"
+import { api, type AppointmentInput } from "@/lib/data/api"
 import { useUIStore, type AppointmentDefaults } from "@/stores/ui-store"
 import { appointmentFormSchema, SOURCES, type AppointmentFormValues } from "../schema"
 

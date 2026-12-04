@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useDemoMutation } from "@/lib/queries"
 import { FormField, invalidProps } from "@/features/services/components/form-bits"
 

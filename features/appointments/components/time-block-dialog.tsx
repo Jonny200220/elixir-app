@@ -11,7 +11,7 @@ import { SimpleSelect } from "@/components/shared/simple-select"
 import { overlaps } from "@/lib/domain/availability"
 import { formatTime, fromDateTimeInputs, toDateInput } from "@/lib/format"
 import { errorMessage, useAvailabilitySnapshot, useDemoMutation } from "@/lib/queries"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useUIStore } from "@/stores/ui-store"
 
 const KINDS: { value: TimeBlockKind; label: string }[] = [

@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useCategories, useDemoMutation, useProfessionals, useResources, useServices } from "@/lib/queries"
 import { formatMoney } from "@/lib/format"
 import { MODALITY_LABEL } from "@/lib/domain/appointment-status"

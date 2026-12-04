@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useDemoMutation } from "@/lib/queries"
 import { formatDateTime } from "@/lib/format"
 import { FormField } from "@/features/services/components/form-bits"

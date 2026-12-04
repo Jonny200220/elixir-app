@@ -23,7 +23,7 @@ import {
   useClients,
   useDemoMutation,
 } from "@/lib/queries"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useUIStore } from "@/stores/ui-store"
 import { activeFilterCount, useAgendaStore, type AgendaView as View } from "../store"
 import { filterAppointments, stepAnchor, visibleRange, WEEK_OPTIONS } from "../utils"

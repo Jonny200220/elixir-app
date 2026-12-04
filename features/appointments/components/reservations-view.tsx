@@ -17,7 +17,7 @@ import { PaymentBadge, StatusBadge } from "@/components/shared/status-badge"
 import { SOURCE_LABEL } from "@/lib/domain/appointment-status"
 import { formatDate, formatMoney, formatTime, fromDateTimeInputs, fullName } from "@/lib/format"
 import { useAppointments, useClients, useDemoMutation, useProfessionals } from "@/lib/queries"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useUIStore } from "@/stores/ui-store"
 
 type Tab = "pending" | "confirmed" | "completed" | "cancelled" | "all"

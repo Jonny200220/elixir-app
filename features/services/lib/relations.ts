@@ -1,5 +1,5 @@
 import type { ID, Professional, Service } from "@/types/domain"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 
 /**
  * Eligibility is stored on both sides (`service.professionalIds` and `professional.serviceIds`)

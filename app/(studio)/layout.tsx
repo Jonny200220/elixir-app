@@ -6,6 +6,7 @@ import { CommandPalette } from "@/components/layout/command-palette"
 import { StudioOverlays } from "@/features/appointments/components/studio-overlays"
 import { StaffGate, StaffProvider } from "@/features/auth/staff-context"
 import { getStaff } from "@/lib/auth/staff"
+import { LiveAgendaSync } from "@/features/realtime/live-agenda-sync"
 
 export default function StudioLayout({ children }: LayoutProps<"/">) {
   // Not awaited: consumers read it behind Suspense so the shell still prerenders.
@@ -22,6 +23,7 @@ export default function StudioLayout({ children }: LayoutProps<"/">) {
         </SidebarInset>
         <CommandPalette />
         <StudioOverlays />
+        <LiveAgendaSync />
         <Suspense fallback={null}>
           <StaffGate />
         </Suspense>

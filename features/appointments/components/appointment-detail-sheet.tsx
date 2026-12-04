@@ -28,7 +28,7 @@ import {
 import { paidAmount } from "@/lib/domain/payments"
 import { formatDateTime, formatMoney, formatTime, fromDateTimeInputs, fullName, pesosToCents, toDateInput, toTimeInput } from "@/lib/format"
 import { errorMessage, useAvailabilitySnapshot, useClients, useDemoMutation, usePayments } from "@/lib/queries"
-import { api } from "@/mocks/repositories"
+import { api } from "@/lib/data/api"
 import { useUIStore } from "@/stores/ui-store"
 
 type Snapshot = NonNullable<ReturnType<typeof useAvailabilitySnapshot>["data"]>
