@@ -28,7 +28,7 @@ export interface PublicBookingRequest {
 export interface PublicCatalog {
   settings: BusinessSettings
   services: Service[]
-  professionals?: BookableProfessional[]
+  professionals: BookableProfessional[]
 }
 
 export function assertBookingWindow(settings: BusinessSettings, start: Date, now: Date) {
@@ -46,8 +46,8 @@ export function buildPublicBookingInput(catalog: PublicCatalog, r: PublicBooking
   if (!r.bookingKey || r.bookingKey.length > 100) throw new DomainError("No pudimos identificar tu reserva. Recarga la página e inténtalo de nuevo.")
 
   const selections = [{ serviceId: r.serviceId, variantId: r.variantId }, ...(r.additionalServices ?? [])]
-  if (selections.length > 10 || new Set(selections.map((s) => s.serviceId)).size !== selections.length) {
-    throw new DomainError("Selecciona entre uno y diez rituales distintos.")
+  if (selections.length > catalog.services.length || new Set(selections.map((s) => s.serviceId)).size !== selections.length) {
+    throw new DomainError("Selecciona rituales distintos.")
   }
   const services = selections.map(({ serviceId, variantId }) => {
     const service = catalog.services.find((s) => s.id === serviceId)
@@ -57,7 +57,7 @@ export function buildPublicBookingInput(catalog: PublicCatalog, r: PublicBooking
     if (!availableModalities(service, settings).includes(r.modality)) throw new DomainError("Este ritual no se ofrece en la modalidad elegida.")
     return service
   })
-  if (catalog.professionals && !catalog.professionals.some((p) => p.id === r.professionalId && p.active && p.name.trim().toLowerCase() === "samantha" && services.every((s) => p.serviceIds.includes(s.id) && s.professionalIds.includes(p.id) && p.modalities.includes(r.modality)))) {
+  if (!catalog.professionals.some((p) => p.id === r.professionalId && p.active && p.name.trim().toLowerCase() === "samantha" && services.every((s) => p.serviceIds.includes(s.id) && s.professionalIds.includes(p.id) && p.modalities.includes(r.modality)))) {
     throw new DomainError("Samantha no está disponible para todos los rituales elegidos.")
   }
 

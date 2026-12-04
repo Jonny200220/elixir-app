@@ -16,7 +16,7 @@ import type {
   PaymentKind,
   PaymentMethod,
 } from "@/types/domain"
-import { checkAvailability, pickResource, serviceTiming, type Conflict } from "@/lib/domain/availability"
+import { appointmentToCandidate, checkAvailability, checkSelectedServiceResources, pickResource, serviceTiming, type Conflict } from "@/lib/domain/availability"
 import { computePricing, PricingError } from "@/lib/domain/pricing"
 import { derivePaymentStatus, planPayment, PaymentError } from "@/lib/domain/payments"
 import { canTransition, isEditable, STATUS_LABEL } from "@/lib/domain/appointment-status"
@@ -245,6 +245,10 @@ export function createAppointmentIn(db: DemoDatabase, input: AppointmentInput, n
     updatedAt: now.toISOString(),
   }
   assertAvailable(db, draft)
+  if (input.serviceItems) {
+    const conflicts = checkSelectedServiceResources(db, input.serviceItems, appointmentToCandidate(draft))
+    if (conflicts.length) throw new DomainError(conflicts[0].message, conflicts)
+  }
 
   draft.clientId = resolveClient(db, input.client, now).id
   db.counters.folio += 1
@@ -255,6 +259,9 @@ export function createAppointmentIn(db: DemoDatabase, input: AppointmentInput, n
 export function updateAppointmentIn(db: DemoDatabase, id: ID, input: AppointmentInput, now: Date): Appointment {
   const current = db.appointments.find((a) => a.id === id)
   if (!current) throw new DomainError("La cita no existe.")
+  if (current.pricing.services?.length && !input.serviceItems) {
+    throw new DomainError("Esta reserva contiene varios rituales y no se puede convertir en una cita de un solo ritual desde el editor.")
+  }
   if (!isEditable(current.status)) throw new DomainError("Las citas completadas, canceladas o no asistidas no se pueden editar.")
   const { service, pricing } = priceFor(db, input)
   const address = validateAddress(input.modality, input.address)

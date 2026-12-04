@@ -290,6 +290,40 @@ export function serviceTiming(service: Service, variantId: ID | null): ServiceTi
   }
 }
 
+/** Check each selected service's cabin at its actual point in the combined booking. */
+export function checkSelectedServiceResources(
+  data: AvailabilityData,
+  selections: { serviceId: ID; variantId: ID | null }[],
+  combined: SlotCandidate,
+): Conflict[] {
+  if (combined.modality === "home" || selections.length < 2) return []
+  const services = selections.map((selection) => data.services.find((service) => service.id === selection.serviceId))
+  if (services.some((service) => !service)) return [{ code: "service_inactive", message: "Uno de los tratamientos ya no está disponible." }]
+  const requiredResources = new Set(services.flatMap((service) => service!.resourceIds))
+  if (requiredResources.size > 1 && data.professionals.filter((pro) => pro.active).length > 1) {
+    return [{ code: "resource_unavailable", message: "Esta combinación requiere recursos distintos y solo se admite cuando atiende una profesional." }]
+  }
+  const timings = selections.map((selection, index) => serviceTiming(services[index]!, selection.variantId))
+  let offsetMin = 0
+  for (let index = 0; index < selections.length; index++) {
+    const segment: Omit<SlotCandidate, "resourceId"> = {
+      appointmentId: combined.appointmentId,
+      professionalId: combined.professionalId,
+      serviceId: selections[index].serviceId,
+      modality: combined.modality,
+      start: new Date(combined.start.getTime() + offsetMin * MINUTE),
+      travelMin: 0,
+      ...timings[index],
+    }
+    const resourceId = pickResource(data, segment)
+    if (resourceId === undefined) return [{ code: "resource_unavailable", message: "No hay cabina disponible para uno de los rituales." }]
+    const conflicts = checkAvailability(data, { ...segment, resourceId }).filter((conflict) => conflict.code.startsWith("resource"))
+    if (conflicts.length) return conflicts
+    offsetMin += timings[index].durationMin + timings[index].cleanupMin + (timings[index + 1]?.prepMin ?? 0)
+  }
+  return []
+}
+
 export interface SlotQuery {
   serviceId: ID
   variantId: ID | null
@@ -350,7 +384,8 @@ export function findAvailableSlots(data: AvailabilityData, q: SlotQuery): Availa
       }
       const resourceId = pickResource(data, base)
       if (resourceId === undefined) continue
-      if (checkAvailability(data, { ...base, resourceId }).length === 0) {
+      if (checkAvailability(data, { ...base, resourceId }).length === 0
+        && checkSelectedServiceResources(data, selections, { ...base, resourceId }).length === 0) {
         slots.push({ start, end: candidateEnd({ ...base, resourceId }), professionalId: pro.id, resourceId })
         break
       }

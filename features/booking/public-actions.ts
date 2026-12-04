@@ -28,6 +28,7 @@ import type {
 import { availableModalities, isBookableService } from "./booking-state"
 import type { ServiceSelection } from "./booking-state"
 import { buildPublicBookingInput, type PublicBookingRequest } from "./public-booking"
+import { bookingEmailFromAppointment, sendBookingConfirmationEmail } from "./booking-email"
 
 export type PublicProfessional = Pick<Professional, "id" | "name" | "initials" | "color" | "specialties" | "serviceIds" | "modalities" | "active">
 
@@ -103,7 +104,7 @@ export async function getPublicSlotsAction(q: PublicSlotQuery): Promise<ActionRe
     const samantha = catalog.professionals.find((p) => p.active && p.name.trim().toLowerCase() === "samantha")
     if (!samantha) return []
     const selections = [{ serviceId: q.serviceId, variantId: q.variantId }, ...(q.additionalServices ?? [])]
-    if (selections.length > 10 || new Set(selections.map((s) => s.serviceId)).size !== selections.length) return []
+    if (selections.length > catalog.services.length || new Set(selections.map((s) => s.serviceId)).size !== selections.length) return []
     if (selections.some(({ serviceId, variantId }) => {
       const service = catalog.services.find((s) => s.id === serviceId)
       return !service || !isBookableService(service) || !availableModalities(service, catalog.settings).includes(q.modality)
@@ -141,6 +142,14 @@ export async function createPublicBookingAction(request: PublicBookingRequest): 
     const catalog = await loadCatalog()
     const input = buildPublicBookingInput(catalog, request, new Date())
     const appointment = await createAppointment(input)
+    const notification = bookingEmailFromAppointment(appointment, catalog.settings.timeZone)
+    if (notification && Date.now() - new Date(appointment.createdAt).getTime() < 5 * 60_000) {
+      try {
+        await sendBookingConfirmationEmail(notification)
+      } catch (error) {
+        console.error("Booking email delivery failed", error)
+      }
+    }
     return { folio: appointment.folio, bookingKey: request.bookingKey }
   })
 }

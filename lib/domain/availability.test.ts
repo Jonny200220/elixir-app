@@ -122,7 +122,7 @@ describe("findAvailableSlots", () => {
   it("does not offer a start that overlaps another appointment during a second service", () => {
     const data = makeData({ appointments: [makeAppointment({
       start: at(12).toISOString(), end: at(13).toISOString(), resourceId: "res-2",
-    })] })
+    })], professionals: [makeData().professionals[0]] })
     const slots = findAvailableSlots(data, {
       serviceId: "svc-facial", variantId: null,
       additionalServices: [{ serviceId: "svc-massage", variantId: null }],
@@ -131,6 +131,20 @@ describe("findAvailableSlots", () => {
     })
     expect(slots.some((slot) => slot.start.getHours() === 10 && slot.end.getHours() === 12)).toBe(true)
     expect(slots.some((slot) => slot.start.getHours() === 11)).toBe(false)
+  })
+
+  it("does not offer a combination when the second service's cabin is blocked", () => {
+    const data = makeData({
+      professionals: [makeData().professionals[0]],
+      timeBlocks: [makeBlock({ resourceId: "res-2", professionalId: null, start: at(11).toISOString(), end: at(12).toISOString() })],
+    })
+    const slots = findAvailableSlots(data, {
+      serviceId: "svc-facial", variantId: null,
+      additionalServices: [{ serviceId: "svc-massage", variantId: null }],
+      modality: "studio", professionalId: "pro-a", date: MONDAY,
+      stepMin: 60, travelMin: 0, now: new Date(2026, 11, 1),
+    })
+    expect(slots.some((slot) => slot.start.getHours() === 10)).toBe(false)
   })
 
   it("returns only valid start times and auto-assigns a free resource", () => {
