@@ -127,11 +127,10 @@ export function availableModalities(service: Service, settings: BusinessSettings
 }
 
 /** Professionals who can perform the service in the chosen modality. */
-export function eligibleProfessionals(
-  professionals: Professional[],
-  service: Service,
-  modality: AppointmentModality,
-): Professional[] {
+/** Fields the portal needs; public payloads never include schedules or commissions. */
+export type BookableProfessional = Pick<Professional, "id" | "name" | "initials" | "color" | "specialties" | "serviceIds" | "modalities" | "active">
+
+export function eligibleProfessionals<P extends BookableProfessional>(professionals: P[], service: Service, modality: AppointmentModality): P[] {
   return professionals.filter(
     (p) =>
       p.active &&

@@ -2,20 +2,14 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "lucide-react"
-import { api, DomainError, type AppointmentInput } from "@/lib/data/api"
+import { DomainError } from "@/lib/data/api"
 import { serviceTiming } from "@/lib/domain/availability"
-import {
-  errorMessage,
-  queryKeys,
-  useAvailabilitySnapshot,
-  useCategories,
-  useDemoMutation,
-  useProfessionals,
-  useServices,
-  useSettings,
-} from "@/lib/queries"
+import { errorMessage } from "@/lib/queries"
+import { createPublicBookingAction } from "../public-actions"
+import type { PublicBookingRequest } from "../public-booking"
+import { publicKeys, unwrapPublic, usePublicCatalog } from "../public-queries"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -49,11 +43,7 @@ const STEP_HINT: Record<StepId, string> = {
 export function BookingWizard() {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const services = useServices()
-  const categories = useCategories()
-  const professionals = useProfessionals()
-  const settings = useSettings()
-  const snapshot = useAvailabilitySnapshot()
+  const catalog = usePublicCatalog()
   const { key: bookingKey, release } = useBookingKey()
 
   const [draft, dispatch] = useReducer(draftReducer, initialDraft)
@@ -64,11 +54,11 @@ export function BookingWizard() {
   const submittingRef = useRef(false)
   const firstRender = useRef(true)
 
-  const bookable = useMemo(() => (services.data ?? []).filter(isBookableService), [services.data])
+  const bookable = useMemo(() => (catalog.data?.services ?? []).filter(isBookableService), [catalog.data])
   const service = bookable.find((s) => s.id === draft.serviceId) ?? null
-  const modalities = service && settings.data ? availableModalities(service, settings.data) : []
+  const modalities = service && catalog.data ? availableModalities(service, catalog.data.settings) : []
   const eligible =
-    service && draft.modality && professionals.data ? eligibleProfessionals(professionals.data, service, draft.modality) : null
+    service && draft.modality && catalog.data ? eligibleProfessionals(catalog.data.professionals, service, draft.modality) : null
   const steps = visibleSteps(eligible ? eligible.length : null)
   const index = Math.max(0, steps.indexOf(step))
 
@@ -84,15 +74,15 @@ export function BookingWizard() {
     headingRef.current?.focus()
   }, [step])
 
-  const create = useDemoMutation((input: AppointmentInput) => api.appointments.create(input), {
-    silentError: true,
-    onSuccess: (appointment) => {
+  const create = useMutation({
+    mutationFn: (request: PublicBookingRequest) => unwrapPublic(createPublicBookingAction(request)),
+    onSuccess: ({ folio, bookingKey: key }) => {
       release()
-      router.replace(`/reservar/confirmacion?folio=${encodeURIComponent(appointment.folio)}`)
+      router.replace(`/reservar/confirmacion?folio=${encodeURIComponent(folio)}&clave=${encodeURIComponent(key)}`)
     },
     onError: (error) => {
       submittingRef.current = false
-      void queryClient.invalidateQueries({ queryKey: queryKeys.availability() })
+      void queryClient.invalidateQueries({ queryKey: publicKeys.all })
       if (error instanceof DomainError && error.conflicts.length > 0) {
         dispatch({ type: "slot", slot: null })
         setStepError(`${error.message} Elige otro horario.`)
@@ -144,18 +134,10 @@ export function BookingWizard() {
     if (target) goTo(target)
   }
 
-  const loading = services.isPending || categories.isPending || professionals.isPending || settings.isPending || snapshot.isPending
-  const failed = services.error ?? categories.error ?? professionals.error ?? settings.error ?? snapshot.error
-
-  if (failed) {
-    return (
-      <ErrorState
-        message={`No pudimos cargar el catálogo. ${errorMessage(failed)}`}
-        onRetry={() => void queryClient.invalidateQueries({ queryKey: queryKeys.all })}
-      />
-    )
+  if (catalog.error) {
+    return <ErrorState message={`No pudimos cargar el catálogo. ${errorMessage(catalog.error)}`} onRetry={() => void catalog.refetch()} />
   }
-  if (loading || !settings.data || !snapshot.data) {
+  if (catalog.isPending) {
     return (
       <div className="flex flex-col gap-4" aria-busy="true" aria-label="Cargando reservación">
         <Skeleton className="h-6 w-40" />
@@ -166,8 +148,8 @@ export function BookingWizard() {
     )
   }
 
-  const cfg = settings.data
-  const pros = professionals.data ?? []
+  const cfg = catalog.data.settings
+  const pros = catalog.data.professionals
   const summary: SummaryModel | null = (() => {
     if (!service || !draft.modality || !draft.slot) return null
     const timing = serviceTiming(service, draft.variantId)
@@ -193,32 +175,15 @@ export function BookingWizard() {
       return
     }
     submittingRef.current = true
-    const timing = serviceTiming(service, draft.variantId)
-    const comments = draft.contact.comments.trim()
+    // Only choices and contact data are sent; the server prices and validates everything.
     create.mutate({
-      client: {
-        mode: "new",
-        firstName: draft.contact.firstName.trim(),
-        lastName: draft.contact.lastName.trim(),
-        phone: draft.contact.phone.trim(),
-        email: draft.contact.email.trim() || undefined,
-      },
       serviceId: service.id,
       variantId: draft.variantId,
-      professionalId: draft.slot.professionalId,
-      resourceId: "auto",
       modality: draft.modality,
-      address: summary.address,
-      travelMin: draft.modality === "home" ? cfg.defaultTravelMinutes : 0,
+      professionalId: draft.slot.professionalId,
       start: draft.slot.start,
-      durationMin: timing.durationMin,
-      status: "pending",
-      source: "web",
-      discountCents: 0,
-      travelFeeCents: summary.pricing.travelFeeCents,
-      depositCents: summary.pricing.depositCents,
-      notes: comments ? `Comentarios del portal: ${comments}` : "",
-      reminders: { whatsapp: true, email: !!draft.contact.email.trim(), hoursBefore: 24 },
+      address: draft.modality === "home" ? draft.address : null,
+      contact: draft.contact,
       bookingKey,
     })
   }
@@ -263,7 +228,7 @@ export function BookingWizard() {
         {step === "service" ? (
           <ServiceStep
             services={bookable}
-            categories={categories.data ?? []}
+            categories={catalog.data.categories}
             serviceId={draft.serviceId}
             variantId={draft.variantId}
             onService={(serviceId) => {
@@ -301,7 +266,6 @@ export function BookingWizard() {
 
         {step === "datetime" && service && draft.modality ? (
           <DateTimeStep
-            data={snapshot.data}
             settings={cfg}
             serviceId={service.id}
             variantId={draft.variantId}
@@ -331,7 +295,7 @@ export function BookingWizard() {
               </div>
             ) : null}
             <p className="text-sm text-muted-foreground">
-              Al confirmar se registra una cita pendiente en la agenda de este navegador. No se envían mensajes ni se realizan cobros.
+              Al confirmar, tu cita queda registrada como pendiente y el estudio la confirmará contigo. No se realiza ningún cobro en línea.
             </p>
             <StepError message={stepError} />
           </div>

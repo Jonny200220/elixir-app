@@ -5,7 +5,7 @@ import { BookingConfirmation } from "@/features/booking/components/booking-confi
 
 export const metadata: Metadata = {
   title: "Reserva confirmada",
-  description: "Confirmación simulada de tu reserva en L'Élixir de Miin (portal de demostración).",
+  description: "Confirmación de tu reserva en L'Élixir de Miin.",
 }
 
 export default function ConfirmacionPage() {

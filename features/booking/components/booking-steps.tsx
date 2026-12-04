@@ -4,8 +4,8 @@ import { useMemo } from "react"
 import { addDays, startOfDay } from "date-fns"
 import { es } from "react-day-picker/locale"
 import { CalendarX2Icon, HomeIcon, SparklesIcon, UserRoundIcon, UsersRoundIcon } from "lucide-react"
-import type { AppointmentModality, BusinessSettings, ID, Professional, Service, ServiceCategory } from "@/types/domain"
-import { findAvailableSlots, type AvailabilityData } from "@/lib/domain/availability"
+import type { AppointmentModality, BusinessSettings, ID, Service, ServiceCategory } from "@/types/domain"
+import { usePublicSlots } from "../public-queries"
 import { MODALITY_LABEL } from "@/lib/domain/appointment-status"
 import { formatDate, formatMoney, formatTime, fromDateTimeInputs, toDateInput } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
 import { EmptyState } from "@/components/shared/empty-state"
-import type { AddressDraft, ContactDraft, SelectedSlot } from "../booking-state"
+import type { AddressDraft, BookableProfessional, ContactDraft, SelectedSlot } from "../booking-state"
 import type { FieldErrors } from "../booking-schemas"
 
 // ---------------------------------------------------------------------------
@@ -276,7 +276,7 @@ export function ProfessionalStep({
   professionalId,
   onProfessional,
 }: {
-  professionals: Professional[]
+  professionals: BookableProfessional[]
   professionalId: ID | "any"
   onProfessional: (id: ID | "any") => void
 }) {
@@ -316,7 +316,6 @@ export function ProfessionalStep({
 // ---------------------------------------------------------------------------
 
 export function DateTimeStep({
-  data,
   settings,
   serviceId,
   variantId,
@@ -329,7 +328,6 @@ export function DateTimeStep({
   professionals,
   error,
 }: {
-  data: AvailabilityData
   settings: BusinessSettings
   serviceId: ID
   variantId: ID | null
@@ -339,26 +337,18 @@ export function DateTimeStep({
   slot: SelectedSlot | null
   onDate: (date: string) => void
   onSlot: (slot: SelectedSlot | null) => void
-  professionals: Professional[]
+  professionals: BookableProfessional[]
   error?: string
 }) {
   const today = useMemo(() => startOfDay(new Date()), [])
   const lastDay = useMemo(() => addDays(today, Math.max(0, settings.bookingHorizonDays)), [today, settings.bookingHorizonDays])
   const selectedDate = useMemo(() => (date ? fromDateTimeInputs(date, "00:00") : undefined), [date])
 
-  const slots = useMemo(() => {
-    if (!selectedDate) return []
-    return findAvailableSlots(data, {
-      serviceId,
-      variantId,
-      modality,
-      professionalId,
-      date: selectedDate,
-      stepMin: settings.slotMinutes || 30,
-      leadMin: settings.bookingLeadMinutes,
-      travelMin: modality === "home" ? settings.defaultTravelMinutes : 0,
-    })
-  }, [data, selectedDate, serviceId, variantId, modality, professionalId, settings])
+  const slotQuery = usePublicSlots(date ? { serviceId, variantId, modality, professionalId, date } : null)
+  const slots = useMemo(
+    () => (slotQuery.data ?? []).map((s) => ({ start: new Date(s.start), professionalId: s.professionalId })),
+    [slotQuery.data],
+  )
 
   const proName = (id: ID) => professionals.find((p) => p.id === id)?.name ?? ""
 
@@ -385,6 +375,16 @@ export function DateTimeStep({
         {!selectedDate ? (
           <p className="text-sm text-muted-foreground">
             Puedes reservar desde hoy y hasta {settings.bookingHorizonDays} días después.
+          </p>
+        ) : slotQuery.isPending ? (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-busy="true" aria-label="Buscando horarios disponibles">
+            {Array.from({ length: 8 }, (_, i) => (
+              <span key={i} className="h-10 animate-pulse rounded-full bg-muted" />
+            ))}
+          </div>
+        ) : slotQuery.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            No pudimos consultar los horarios. Revisa tu conexión y vuelve a elegir el día.
           </p>
         ) : slots.length === 0 ? (
           <EmptyState

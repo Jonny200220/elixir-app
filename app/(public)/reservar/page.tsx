@@ -5,7 +5,7 @@ import { BookingWizard } from "@/features/booking/components/booking-wizard"
 
 export const metadata: Metadata = {
   title: "Reservar un ritual",
-  description: "Reserva en línea un ritual facial o corporal en L'Élixir de Miin (portal de demostración).",
+  description: "Reserva en línea un ritual facial o corporal en L'Élixir de Miin.",
 }
 
 export default function ReservarPage() {

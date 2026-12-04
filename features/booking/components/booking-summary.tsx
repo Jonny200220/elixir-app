@@ -69,7 +69,7 @@ export function BookingSummary({ model }: { model: SummaryModel }) {
       </dl>
       {pricing.depositCents > 0 ? (
         <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
-          En esta demostración el anticipo no se cobra en línea: el estudio lo solicitaría al confirmar tu cita.
+          El anticipo no se cobra en línea: el estudio lo solicitará al confirmar tu cita.
         </p>
       ) : null}
     </div>

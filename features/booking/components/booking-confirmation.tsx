@@ -4,23 +4,24 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { CalendarCheck2Icon, SearchXIcon } from "lucide-react"
 import { STATUS_LABEL } from "@/lib/domain/appointment-status"
-import { errorMessage, useAppointmentByFolio, useProfessionals, useSettings } from "@/lib/queries"
+import { errorMessage } from "@/lib/queries"
+import { usePublicBooking } from "../public-queries"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState, ErrorState } from "@/components/shared/empty-state"
 import { BookingSummary } from "./booking-summary"
 
 /**
- * Read-only confirmation: it only looks the appointment up by folio, so reloading
- * the page can never create a second booking.
+ * Read-only confirmation: it looks the booking up by folio plus the visitor's private
+ * booking key, so reloading never creates a second booking and folios cannot be guessed.
  */
 export function BookingConfirmation() {
-  const folio = useSearchParams().get("folio")?.trim() || null
-  const appointment = useAppointmentByFolio(folio)
-  const professionals = useProfessionals()
-  const settings = useSettings()
+  const params = useSearchParams()
+  const folio = params.get("folio")?.trim() || null
+  const key = params.get("clave")?.trim() || null
+  const appointment = usePublicBooking(folio, key)
 
-  if (!folio) {
+  if (!folio || !key) {
     return (
       <EmptyState
         icon={SearchXIcon}
@@ -33,7 +34,7 @@ export function BookingConfirmation() {
   if (appointment.error) {
     return <ErrorState message={errorMessage(appointment.error)} onRetry={() => void appointment.refetch()} />
   }
-  if (appointment.isPending || professionals.isPending || settings.isPending) {
+  if (appointment.isPending) {
     return (
       <div className="flex flex-col gap-4" aria-busy="true" aria-label="Cargando reserva">
         <Skeleton className="h-8 w-56" />
@@ -47,14 +48,13 @@ export function BookingConfirmation() {
       <EmptyState
         icon={SearchXIcon}
         title={`No encontramos la reserva ${folio}`}
-        description="Las reservas de esta demo se guardan solo en el navegador donde se hicieron. Revisa el folio o inicia una nueva reservación."
+        description="Revisa que el enlace esté completo o inicia una nueva reservación."
         action={<Button nativeButton={false} render={<Link href="/reservar" />}>Reservar un ritual</Button>}
       />
     )
   }
 
   const { pricing } = apt
-  const professional = professionals.data?.find((p) => p.id === apt.professionalId)
 
   return (
     <div className="flex flex-col gap-8">
@@ -74,11 +74,11 @@ export function BookingConfirmation() {
             variantName: pricing.variantName,
             start: new Date(apt.start),
             end: new Date(apt.end),
-            professionalName: professional?.name ?? "Por asignar",
+            professionalName: apt.professionalName,
             professionalAssigned: false,
             modality: apt.modality,
             address: apt.address,
-            depositPercent: settings.data?.depositPercent ?? 0,
+            depositPercent: apt.depositPercent,
             pricing: {
               subtotalCents: pricing.totalCents - pricing.travelFeeCents + pricing.discountCents,
               discountCents: pricing.discountCents,
@@ -92,14 +92,10 @@ export function BookingConfirmation() {
       </div>
 
       <p role="note" className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-        Portal de demostración: no se envió ningún mensaje ni se realizó ningún cobro. La cita se guardó solo en este
-        navegador y aparece en la agenda del estudio en este mismo navegador.
+        Guarda tu folio. El estudio revisará tu reserva y te contactará para confirmarla. No se realizó ningún cobro en línea.
       </p>
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button size="lg" nativeButton={false} render={<Link href="/agenda" />}>
-          Ver en la agenda (studio)
-        </Button>
         <Button size="lg" variant="outline" nativeButton={false} render={<Link href="/reservar" />}>
           Hacer otra reserva
         </Button>
