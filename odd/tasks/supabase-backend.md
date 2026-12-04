@@ -19,12 +19,12 @@ Out of scope: staff user-management UI (users are created in the Supabase dashbo
 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
-| T1 | S1, S2, S4 | inline | pending | |
-| T2 | S5 | inline | pending | |
-| T3 | S3, S4 | inline | pending | |
-| T4 | S1, S4 | inline | pending | |
-| T5 | S5 | inline | pending | |
-| T6 | S6 | inline | pending | |
+| T1 | S1, S2, S4 | inline | done | 86d8f8f; overlap/contiguous/cancelled checked in SQL |
+| T2 | S5 | inline | done | f4cea59; RED then GREEN (Asia/Tokyo tests) |
+| T3 | S3, S4 | inline | done | 5e65059; permissions.test.ts 4/4 |
+| T4 | S1, S4 | inline | done | 7dbe5ad; mappers round-trip test; build OK |
+| T5 | S5 | inline | done | 815e016; public-booking tests 6/6 |
+| T6 | S6 | inline | done | this commit; RLS matrix, typecheck, 54/54 tests, build |
 
 T1 schema, constraints, RLS, migration files · T2 time-zone aware availability · T3 Supabase clients, login/logout, proxy, studio guard, role-aware navigation · T4 data layer (browser reads under RLS, Server Actions for writes with authorization) · T5 public booking through Server Actions · T6 seed script, RLS checks, full verification.
 Route evidence: no Writer trigger (units depend on each other: T4/T5 need T1's schema and T3's clients), so all inline.
@@ -35,3 +35,6 @@ Route evidence: no Writer trigger (units depend on each other: T4/T5 need T1's s
 - **L2 (2026-12-03, user):** provider choice "Supabase"; worker scope "Solo lo suyo".
 - L3 Architecture: reads go through the browser Supabase client under RLS (parallel, role-scoped); writes go through Server Actions that authenticate, authorize (S4) and run the existing pure domain operations (`mocks/repositories/appointment-ops.ts`) over a working set loaded from Postgres, then persist with the server-only secret key. The exclusion constraint is the final race guard. Public booking never exposes appointments or clients to `anon`.
 - L4 Time zone: the server runs in UTC, so availability must use `settings.timeZone` (America/Mexico_City by default) instead of the process time zone (previous limitation L5 of elixir-studio-p0).
+- L5 Verification (T6): RLS checked in a rolled-back transaction per role: anon denied on every table; signed-in user without role sees 0 rows; worker sees 1 own appointment/client/payment, all 12 services, only own profile, and cannot insert or update; admin sees all rows and also cannot write directly (writes only via Server Actions). Security advisor: only finding is the pre-existing `public.rls_auto_enable()` SECURITY DEFINER function (not created here, left untouched). Catalog seed applied (12 services, 2 professionals, 4 resources, settings).
+- L6 CLI link (user request): "Usa el cli para conectarte al proyecto." Project linked with `supabase link`; local migration files renamed to the versions the MCP recorded remotely (20261204051602, 20261204052102) so `supabase migration list --remote` matches. `db:types` now uses `--remote`.
+- L7 Pending: `.env.local` creation was denied in auto mode, so the user creates it; no browser verification yet; Engram mirror pending (save blocked). Follow-ups: rate limiting/BotID on public actions, staff user-management UI, availability snapshot loads all appointments, public slot labels use the browser time zone.
