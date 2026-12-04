@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // LAN address used to open the dev server from a phone. Dev only; update it if the IP changes.
+  allowedDevOrigins: ["192.168.1.119"],
+  async redirects() {
+    return [{ source: "/", destination: "/agenda", permanent: false }]
+  },
   turbopack: {
     rules: {
       "*.css": {
