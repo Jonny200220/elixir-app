@@ -90,8 +90,8 @@ export const servicesSeed: Service[] = [
   }),
   service({ id: "svc-masaje-relajante", name: "Masaje Relajante", categoryId: "cat-body", description: "Bienestar corporal", priceCents: 60000, durationMin: 60, professionalIds: PROS_ALL, resourceIds: BODY }),
   service({ id: "svc-masaje-descontracturante", name: "Masaje Descontracturante", categoryId: "cat-body", description: "Alivio muscular", priceCents: 87000, durationMin: 60, professionalIds: PROS_ALL, resourceIds: BODY }),
-  service({ id: "svc-piedras-calientes", name: "Masaje de Piedras Calientes", categoryId: "cat-body", description: "Relajación profunda", priceCents: 87000, durationMin: 75, prepMin: 15, cleanupMin: 10, professionalIds: ["pro-2"], resourceIds: BODY, modalities: ["studio"] }),
-  service({ id: "svc-masaje-reductivo", name: "Masaje Reductivo", categoryId: "cat-body", description: "Moldeo corporal", priceCents: 110000, durationMin: 60, professionalIds: ["pro-2"], resourceIds: BODY }),
+  service({ id: "svc-piedras-calientes", name: "Masaje de Piedras Calientes", categoryId: "cat-body", description: "Relajación profunda", priceCents: 87000, durationMin: 75, prepMin: 15, cleanupMin: 10, professionalIds: PROS_ALL, resourceIds: BODY, modalities: ["studio"] }),
+  service({ id: "svc-masaje-reductivo", name: "Masaje Reductivo", categoryId: "cat-body", description: "Moldeo corporal", priceCents: 110000, durationMin: 60, professionalIds: PROS_ALL, resourceIds: BODY }),
   service({ id: "svc-auriculoterapia", name: "Auriculoterapia", categoryId: "cat-body", description: "Balines", priceCents: 30000, durationMin: 30, professionalIds: PROS_ALL, resourceIds: ["res-cabin-1", "res-cabin-2"] }),
   service({
     id: "svc-dermapen-corporal",
@@ -128,8 +128,8 @@ const scheduleSeed = (overrides: Partial<ProfessionalSchedule> = {}): Profession
 export const professionalsSeed: Professional[] = [
   {
     id: "pro-1",
-    name: "Valeria Soto",
-    initials: "VS",
+    name: "Samantha",
+    initials: "S",
     color: "#591E3E",
     specialties: ["Faciales", "Dermapen", "Masajes"],
     serviceIds: servicesSeed.filter((s) => s.professionalIds.includes("pro-1")).map((s) => s.id),
@@ -151,6 +151,6 @@ export const professionalsSeed: Professional[] = [
     }),
     modalities: ["studio", "home"],
     commissionPercent: 30,
-    active: true,
+    active: false,
   },
 ]

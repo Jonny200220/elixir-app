@@ -255,8 +255,6 @@ export function ModalityStep({
               error={errors.postalCode}
             />
           </div>
-          <TextField id="addr-ref" label="Referencias" optional value={address.references} onChange={(references) => onAddress({ references })} />
-          <TextField id="addr-map" label="Enlace de mapa" optional type="url" placeholder="https://maps.google.com/…" value={address.mapUrl} onChange={(mapUrl) => onAddress({ mapUrl })} error={errors.mapUrl} />
           <p className="text-sm text-muted-foreground">
             El cargo de traslado de {formatMoney(settings.defaultTravelFeeCents)} se suma al total y consideramos {settings.defaultTravelMinutes} min de trayecto en la agenda.
           </p>

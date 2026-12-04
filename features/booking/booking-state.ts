@@ -140,10 +140,9 @@ export function eligibleProfessionals<P extends BookableProfessional>(profession
   )
 }
 
-/** Step order of §12; the professional step is skipped when only one professional is eligible. */
-export function visibleSteps(eligibleCount: number | null): StepId[] {
-  const steps: StepId[] = ["service", "modality", "professional", "datetime", "contact", "summary"]
-  return eligibleCount !== null && eligibleCount <= 1 ? steps.filter((s) => s !== "professional") : steps
+/** Professional selection is temporarily hidden while Samantha handles public bookings. */
+export function visibleSteps(_eligibleCount: number | null): StepId[] {
+  return ["service", "modality", "datetime", "contact", "summary"]
 }
 
 export function bookingPricing(

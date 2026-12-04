@@ -62,8 +62,8 @@ export function BookingWizard() {
   const steps = visibleSteps(eligible ? eligible.length : null)
   const index = Math.max(0, steps.indexOf(step))
 
-  // Single eligible professional: the step is skipped and that professional is used.
-  const professionalId = eligible?.length === 1 ? eligible[0].id : draft.professionalId
+  // Public professional selection is temporarily disabled; Samantha takes every booking.
+  const professionalId = eligible?.find((p) => p.name.trim().toLowerCase() === "samantha")?.id ?? "any"
 
   // Move focus to the step title for keyboard and screen reader users.
   useEffect(() => {
@@ -109,7 +109,7 @@ export function BookingWizard() {
       }
     } else if (current === "modality") {
       if (!draft.modality || !modalities.includes(draft.modality)) message = "Elige una modalidad."
-      else if (eligible && eligible.length === 0) message = "No hay profesionales disponibles para esta modalidad. Elige otra."
+      else if (professionalId === "any") message = "Samantha no está disponible para esta modalidad. Elige otra."
       else if (draft.modality === "home") {
         fieldErrs = fieldErrors(addressSchema, draft.address)
         if (Object.keys(fieldErrs).length) message = "Revisa los datos de la dirección."
