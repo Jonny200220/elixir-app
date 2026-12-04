@@ -10,7 +10,7 @@ import { findAvailableSlots } from "@/lib/domain/availability"
 import { getAdminClient } from "@/lib/supabase/admin"
 import * as m from "@/lib/data/mappers"
 import type { ActionResult } from "@/lib/data/result"
-import { createAppointment } from "@/lib/data/server/appointments"
+import { createAppointmentWithOutcome } from "@/lib/data/server/appointments"
 import { runAction } from "@/lib/data/server/run"
 import { check, loadWorkingSet } from "@/lib/data/server/working-set"
 import { DomainError } from "@/mocks/repositories/appointment-ops"
@@ -26,7 +26,10 @@ import type {
   ServiceCategory,
 } from "@/types/domain"
 import { availableModalities, isBookableService } from "./booking-state"
+import type { ServiceSelection } from "./booking-state"
 import { buildPublicBookingInput, type PublicBookingRequest } from "./public-booking"
+import { bookingEmailFromAppointment, sendBookingConfirmationEmail } from "./booking-email"
+import { bookingWhatsappFromAppointment, sendSandboxBookingWhatsapp } from "./booking-whatsapp"
 
 export type PublicProfessional = Pick<Professional, "id" | "name" | "initials" | "color" | "specialties" | "serviceIds" | "modalities" | "active">
 
@@ -46,6 +49,7 @@ export interface PublicSlot {
 export interface PublicSlotQuery {
   serviceId: ID
   variantId: ID | null
+  additionalServices?: ServiceSelection[]
   modality: AppointmentModality
   professionalId: ID | "any"
   /** Calendar day in the business time zone, `yyyy-MM-dd`. */
@@ -98,8 +102,15 @@ export async function getPublicSlotsAction(q: PublicSlotQuery): Promise<ActionRe
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(q.date)
     if (!match) throw new DomainError("La fecha no es válida.")
     const catalog = await loadCatalog()
-    const service = catalog.services.find((s) => s.id === q.serviceId)
-    if (!service || !isBookableService(service) || !availableModalities(service, catalog.settings).includes(q.modality)) return []
+    const samantha = catalog.professionals.find((p) => p.active && p.name.trim().toLowerCase() === "samantha")
+    if (!samantha) return []
+    const selections = [{ serviceId: q.serviceId, variantId: q.variantId }, ...(q.additionalServices ?? [])]
+    if (selections.length > catalog.services.length || new Set(selections.map((s) => s.serviceId)).size !== selections.length) return []
+    if (selections.some(({ serviceId, variantId }) => {
+      const service = catalog.services.find((s) => s.id === serviceId)
+      return !service || !isBookableService(service) || !availableModalities(service, catalog.settings).includes(q.modality)
+        || (service.variants.length > 0 && !service.variants.some((v) => v.id === variantId))
+    })) return []
 
     const { settings } = catalog
     const dayStart = new TZDate(Number(match[1]), Number(match[2]) - 1, Number(match[3]), settings.timeZone)
@@ -112,8 +123,9 @@ export async function getPublicSlotsAction(q: PublicSlotQuery): Promise<ActionRe
     const slots = findAvailableSlots(ws, {
       serviceId: q.serviceId,
       variantId: q.variantId,
+      additionalServices: q.additionalServices,
       modality: q.modality,
-      professionalId: q.professionalId,
+      professionalId: samantha.id,
       date: dayStart,
       stepMin: settings.slotMinutes || 30,
       travelMin: q.modality === "home" ? settings.defaultTravelMinutes : 0,
@@ -130,7 +142,25 @@ export async function createPublicBookingAction(request: PublicBookingRequest): 
   return runAction(async () => {
     const catalog = await loadCatalog()
     const input = buildPublicBookingInput(catalog, request, new Date())
-    const appointment = await createAppointment(input)
+    const { appointment, created } = await createAppointmentWithOutcome(input)
+    if (created) {
+      const email = bookingEmailFromAppointment(appointment, catalog.settings.timeZone)
+      if (email) {
+        try {
+          await sendBookingConfirmationEmail(email)
+        } catch (error) {
+          console.error("Booking email delivery failed", error)
+        }
+      }
+      const whatsapp = bookingWhatsappFromAppointment(appointment, catalog.settings.timeZone)
+      if (whatsapp) {
+        try {
+          await sendSandboxBookingWhatsapp(whatsapp)
+        } catch (error) {
+          console.error("Sandbox WhatsApp delivery failed", error)
+        }
+      }
+    }
     return { folio: appointment.folio, bookingKey: request.bookingKey }
   })
 }

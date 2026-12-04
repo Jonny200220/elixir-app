@@ -10,6 +10,7 @@ import { formatAddress } from "../booking-state"
 export interface SummaryModel {
   serviceName: string
   variantName: string | null
+  services?: { name: string; variantName: string | null }[]
   start: Date
   end: Date
   professionalName: string
@@ -44,8 +45,16 @@ export function BookingSummary({ model }: { model: SummaryModel }) {
   return (
     <div className="flex flex-col gap-5">
       <dl className="flex flex-col gap-3">
-        <Row label="Ritual">{model.serviceName}</Row>
-        {model.variantName ? <Row label="Variante">{model.variantName}</Row> : null}
+        {model.services?.length ? model.services.map((service, index) => (
+          <Row key={`${service.name}-${index}`} label={model.services!.length > 1 ? `Ritual ${index + 1}` : "Ritual"}>
+            {service.name}{service.variantName ? ` · ${service.variantName}` : ""}
+          </Row>
+        )) : (
+          <>
+            <Row label="Ritual">{model.serviceName}</Row>
+            {model.variantName ? <Row label="Variante">{model.variantName}</Row> : null}
+          </>
+        )}
         <Row label="Fecha">
           <span className="first-letter:uppercase">{formatDate(model.start, "EEEE d 'de' MMMM yyyy")}</span>
         </Row>

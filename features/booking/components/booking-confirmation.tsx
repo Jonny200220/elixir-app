@@ -72,6 +72,7 @@ export function BookingConfirmation() {
           model={{
             serviceName: pricing.serviceName,
             variantName: pricing.variantName,
+            services: pricing.services,
             start: new Date(apt.start),
             end: new Date(apt.end),
             professionalName: apt.professionalName,

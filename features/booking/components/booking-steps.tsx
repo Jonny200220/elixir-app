@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
 import { EmptyState } from "@/components/shared/empty-state"
-import type { AddressDraft, BookableProfessional, ContactDraft, SelectedSlot } from "../booking-state"
+import type { AddressDraft, BookableProfessional, ContactDraft, SelectedSlot, ServiceSelection } from "../booking-state"
 import type { FieldErrors } from "../booking-schemas"
 
 // ---------------------------------------------------------------------------
@@ -104,6 +104,7 @@ export function ServiceStep({
   categories,
   serviceId,
   variantId,
+  additionalServices,
   onService,
   onVariant,
   error,
@@ -112,11 +113,12 @@ export function ServiceStep({
   categories: ServiceCategory[]
   serviceId: ID | null
   variantId: ID | null
+  additionalServices: ServiceSelection[]
   onService: (id: ID) => void
-  onVariant: (id: ID) => void
+  onVariant: (serviceId: ID, variantId: ID) => void
   error?: string
 }) {
-  const selected = services.find((s) => s.id === serviceId) ?? null
+  const selections = serviceId ? [{ serviceId, variantId }, ...additionalServices] : []
   const groups = useMemo(() => {
     const order = ["facial", "body"]
     return [...categories]
@@ -131,7 +133,7 @@ export function ServiceStep({
 
   return (
     <div className="flex flex-col gap-8">
-      <RadioGroup value={serviceId ?? ""} onValueChange={(v) => onService(String(v))} aria-label="Ritual" className="gap-8">
+      <div role="group" aria-label="Rituales" className="flex flex-col gap-8">
         {groups.map(({ category, items }) => (
           <section key={category.id} aria-labelledby={`cat-${category.id}`} className="flex flex-col gap-3">
             <h3 id={`cat-${category.id}`} className="font-heading text-lg text-foreground">
@@ -139,29 +141,26 @@ export function ServiceStep({
             </h3>
             <div className="grid gap-3">
               {items.map((s) => (
-                <ChoiceCard
-                  key={s.id}
-                  id={`svc-${s.id}`}
-                  value={s.id}
-                  title={s.name}
-                  description={[s.description, durationLabel(s.durationMin)].filter(Boolean).join(" · ")}
-                  aside={formatMoney(s.priceCents)}
-                />
+                <button key={s.id} type="button" aria-pressed={selections.some((x) => x.serviceId === s.id)} onClick={() => onService(s.id)}
+                  className={cn("flex w-full items-center justify-between gap-4 rounded-xl border p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50", selections.some((x) => x.serviceId === s.id) ? "border-primary bg-primary/5" : "border-border hover:bg-muted")}>
+                  <span className="flex flex-col gap-1"><span className="font-medium">{s.name}</span><span className="text-sm text-muted-foreground">{[s.description, durationLabel(s.durationMin)].filter(Boolean).join(" · ")}</span></span>
+                  <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(s.priceCents)}</span>
+                </button>
               ))}
             </div>
           </section>
         ))}
-      </RadioGroup>
+      </div>
 
-      {selected && selected.variants.length > 0 ? (
-        <section aria-labelledby="variant-title" className="flex flex-col gap-3">
+      {selections.map((selection) => services.find((s) => s.id === selection.serviceId)).filter((s): s is Service => Boolean(s && s.variants.length > 0)).map((selected) => (
+        <section key={selected.id} aria-labelledby={`variant-title-${selected.id}`} className="flex flex-col gap-3">
           <div>
-            <h3 id="variant-title" className="font-heading text-lg text-foreground">
+            <h3 id={`variant-title-${selected.id}`} className="font-heading text-lg text-foreground">
               Elige la variante de {selected.name}
             </h3>
             <p className="text-sm text-muted-foreground">Cada variante tiene un enfoque distinto.</p>
           </div>
-          <RadioGroup value={variantId ?? ""} onValueChange={(v) => onVariant(String(v))} aria-label="Variante" className="grid gap-3 sm:grid-cols-2">
+          <RadioGroup value={selections.find((s) => s.serviceId === selected.id)?.variantId ?? ""} onValueChange={(v) => onVariant(selected.id, String(v))} aria-label={`Variante de ${selected.name}`} className="grid gap-3 sm:grid-cols-2">
             {selected.variants.map((v) => (
               <ChoiceCard
                 key={v.id}
@@ -174,7 +173,7 @@ export function ServiceStep({
             ))}
           </RadioGroup>
         </section>
-      ) : null}
+      ))}
       <StepError message={error} />
     </div>
   )
@@ -255,8 +254,6 @@ export function ModalityStep({
               error={errors.postalCode}
             />
           </div>
-          <TextField id="addr-ref" label="Referencias" optional value={address.references} onChange={(references) => onAddress({ references })} />
-          <TextField id="addr-map" label="Enlace de mapa" optional type="url" placeholder="https://maps.google.com/…" value={address.mapUrl} onChange={(mapUrl) => onAddress({ mapUrl })} error={errors.mapUrl} />
           <p className="text-sm text-muted-foreground">
             El cargo de traslado de {formatMoney(settings.defaultTravelFeeCents)} se suma al total y consideramos {settings.defaultTravelMinutes} min de trayecto en la agenda.
           </p>
@@ -319,6 +316,7 @@ export function DateTimeStep({
   settings,
   serviceId,
   variantId,
+  additionalServices,
   modality,
   professionalId,
   date,
@@ -331,6 +329,7 @@ export function DateTimeStep({
   settings: BusinessSettings
   serviceId: ID
   variantId: ID | null
+  additionalServices: ServiceSelection[]
   modality: AppointmentModality
   professionalId: ID | "any"
   date: string | null
@@ -344,7 +343,7 @@ export function DateTimeStep({
   const lastDay = useMemo(() => addDays(today, Math.max(0, settings.bookingHorizonDays)), [today, settings.bookingHorizonDays])
   const selectedDate = useMemo(() => (date ? fromDateTimeInputs(date, "00:00") : undefined), [date])
 
-  const slotQuery = usePublicSlots(date ? { serviceId, variantId, modality, professionalId, date } : null)
+  const slotQuery = usePublicSlots(date ? { serviceId, variantId, additionalServices, modality, professionalId, date } : null)
   const slots = useMemo(
     () => (slotQuery.data ?? []).map((s) => ({ start: new Date(s.start), professionalId: s.professionalId })),
     [slotQuery.data],

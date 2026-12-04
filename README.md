@@ -1,6 +1,6 @@
 # L'Élixir de Miin Studio
 
-Studio app for L'Élixir de Miin: interactive agenda, appointment management, public booking portal and management modules. Data lives in Supabase (Postgres + Auth). Staff sign in; clients book through the public portal without an account. There are no real payments or real messaging yet.
+Studio app for L'Élixir de Miin: interactive agenda, appointment management, public booking portal and management modules. Data lives in Supabase (Postgres + Auth). Staff sign in; clients book through the public portal without an account. There are no real payments or SMS delivery yet. Booking confirmation email uses Resend when configured; WhatsApp Sandbox notifications use Twilio when configured.
 
 Spec: [`docs/elixir-studio-prompt.md`](docs/elixir-studio-prompt.md) · Progress logs: [`odd/tasks/elixir-studio-p0.md`](odd/tasks/elixir-studio-p0.md), [`odd/tasks/supabase-backend.md`](odd/tasks/supabase-backend.md)
 
@@ -12,9 +12,17 @@ Spec: [`docs/elixir-studio-prompt.md`](docs/elixir-studio-prompt.md) · Progress
    NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    SUPABASE_SECRET_KEY=sb_secret_...   # server only: Dashboard → Project Settings → API Keys
+   RESEND_API_KEY=re_...            # server only: Resend API key
+   RESEND_FROM_EMAIL="L'Élixir de Miin <reservas@your-verified-domain.example>"
+   TWILIO_ACCOUNT_SID=AC...         # server only: Twilio account SID
+   TWILIO_API_KEY=SK...            # server only: Twilio API key SID
+   TWILIO_API_SECRET=...            # server only: Twilio API key secret
+   TWILIO_WHATSAPP_CONTENT_SID=HX... # sandbox-approved appointment template SID
    ```
 
 2. Apply the migrations in `supabase/migrations/` (`supabase db push` or the dashboard SQL editor), then load the catalog with `supabase/seed.sql`.
+   The seed uses `ON CONFLICT DO NOTHING`; reloading it does not rename existing professionals or replace a customized live catalog.
+   The Samantha migration updates only the original demo professional IDs/names. Check existing appointments before applying it: historical appointments linked to `pro-1` will display the new name. Customized professional records require a deliberate manual migration.
 3. Create the first admin: add a user in Dashboard → Authentication → Users, then link it:
 
    ```sql
@@ -44,6 +52,9 @@ pnpm db:seed:generate  # rebuild supabase/seed.sql from mocks/seed (catalog only
 - **Worker**: only their own appointments and agenda, the clients they attend and those payments. No catalog, professionals, resources or settings.
 - **Public** (`/reservar`): no table access at all. Server Actions return only the catalog, free slots and the visitor's own booking (folio + private key).
 - Reads use the browser client under RLS. Every write is a Server Action: it authenticates, authorizes by role, re-runs the domain rules and writes with the server-only secret key. Postgres exclusion constraints reject overlapping professional or cabin time even under concurrent requests.
+- The public portal can book several services in one contiguous appointment. Their duration and intermediate buffers are added, and the full interval blocks Samantha. The email and phone entered for that booking are snapshotted for notifications. A Resend confirmation and a Twilio WhatsApp Sandbox template message are attempted after persistence; missing configuration or a delivery failure never rolls back the booking. Configure and verify the Resend sender domain before expecting email delivery.
+- WhatsApp is for Sandbox testing only: activate the Sandbox, have each test recipient join `+14155238886` with your Sandbox join code, and set `TWILIO_WHATSAPP_CONTENT_SID` to the pre-approved appointment template shown in your Twilio Console. Its two variables are the booking date and time. It is a test reminder template, not a custom booking-request confirmation; do not treat it as confirmation of an appointment still pending studio approval. Sandbox enrollment expires after three days. Only Mexican 10-digit local numbers and E.164 international numbers are accepted. This path cannot reach customers who have not joined the Sandbox; production WhatsApp, delivery-status tracking, SMS, and scheduled reminders are not implemented. Booking-key retries do not resend the notification; provider delivery after acceptance still requires monitoring before production use.
+- Multi-service bookings check each selected service's cabin at its segment, but persist one primary cabin. Do not activate a second professional for cross-cabin scheduling without extending the persisted resource model; new distinct-cabin combinations are refused when more than one professional is active.
 
 ## Routes
 
