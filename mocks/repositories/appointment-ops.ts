@@ -306,7 +306,8 @@ export function rescheduleIn(db: DemoDatabase, id: ID, input: RescheduleInput, n
     updatedAt: now.toISOString(),
   }
   assertAvailable(db, next)
-  const fmt = (iso: string) => new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: db.settings.timeZone })
   const parts: string[] = []
   if (next.start !== current.start || next.end !== current.end) parts.push(`Horario: ${fmt(current.start)} → ${fmt(next.start)}`)
   if (next.professionalId !== current.professionalId) {

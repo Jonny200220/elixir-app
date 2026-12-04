@@ -174,3 +174,37 @@ describe("findAvailableSlots", () => {
     expect(slots[0]?.start.getHours()).toBe(13)
   })
 })
+
+describe("business time zone", () => {
+  // Tokyo (UTC+9) never matches the machine or server zone used to run tests here.
+  const timeZone = "Asia/Tokyo"
+
+  it("evaluates working hours in the business time zone, not the process zone", () => {
+    const data = makeData({ timeZone })
+    // Monday 10:00 in Tokyo.
+    const start = new Date("2026-12-07T01:00:00Z")
+    expect(checkAvailability(data, candidate({ start }))).toEqual([])
+  })
+
+  it("rejects a slot outside working hours in the business time zone", () => {
+    const data = makeData({ timeZone })
+    // Monday 08:00 in Tokyo, before the 09:00 opening.
+    const start = new Date("2026-12-06T23:00:00Z")
+    expect(codes(checkAvailability(data, candidate({ start })))).toContain("outside_hours")
+  })
+
+  it("generates slots from the business day start", () => {
+    const data = makeData({ timeZone })
+    const slots = findAvailableSlots(data, {
+      serviceId: "svc-facial",
+      variantId: null,
+      modality: "studio",
+      professionalId: "pro-a",
+      date: new Date("2026-12-07T00:00:00+09:00"),
+      stepMin: 30,
+      travelMin: 0,
+      now: new Date("2026-12-01T00:00:00Z"),
+    })
+    expect(slots[0]?.start.toISOString()).toBe("2026-12-07T00:00:00.000Z") // 09:00 Tokyo
+  })
+})

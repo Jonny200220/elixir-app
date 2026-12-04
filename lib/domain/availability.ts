@@ -7,6 +7,7 @@
  * Professional time = [start - prep - travel, end + cleanup + travel)
  * Resource time     = [start - prep, end + cleanup)   (in-studio only; home visits use no cabin)
  */
+import { TZDate } from "@date-fns/tz"
 import type {
   Appointment,
   AppointmentModality,
@@ -25,6 +26,11 @@ export interface AvailabilityData {
   resources: Resource[]
   appointments: Appointment[]
   timeBlocks: TimeBlock[]
+  /**
+   * IANA business time zone used for weekdays, working hours and messages.
+   * Omitted = the process time zone (browser-only callers).
+   */
+  timeZone?: string
 }
 
 export interface SlotCandidate {
@@ -74,11 +80,17 @@ const MINUTE = 60_000
 
 export const overlaps = (a: Interval, b: Interval): boolean => a.start < b.end && b.start < a.end
 
-export function timeOnDate(day: Date, time: TimeOfDay): Date {
+/** A date whose calendar getters/setters operate in `timeZone` (or the process zone). */
+export function zoned(date: Date | number, timeZone?: string): Date {
+  const ms = typeof date === "number" ? date : date.getTime()
+  return timeZone ? new TZDate(ms, timeZone) : new Date(ms)
+}
+
+export function timeOnDate(day: Date, time: TimeOfDay, timeZone?: string): Date {
   const [h, m] = time.split(":").map(Number)
-  const d = new Date(day)
+  const d = zoned(day, timeZone)
   d.setHours(h, m, 0, 0)
-  return d
+  return new Date(d.getTime())
 }
 
 export function candidateEnd(c: SlotCandidate): Date {
@@ -119,11 +131,13 @@ export function appointmentToCandidate(a: Appointment): SlotCandidate {
 /** Appointments that occupy time. Cancelled ones never block availability. */
 export const isBlocking = (a: Appointment): boolean => a.status !== "cancelled"
 
-const fmt = (ms: number) =>
-  new Date(ms).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false })
+const timeFormatter = (timeZone?: string) => (ms: number) =>
+  new Date(ms).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone })
 
 export function checkAvailability(data: AvailabilityData, c: SlotCandidate): Conflict[] {
   const conflicts: Conflict[] = []
+  const tz = data.timeZone
+  const fmt = timeFormatter(tz)
   const service = data.services.find((s) => s.id === c.serviceId)
   const pro = data.professionals.find((p) => p.id === c.professionalId)
 
@@ -150,12 +164,12 @@ export function checkAvailability(data: AvailabilityData, c: SlotCandidate): Con
   const proTime = professionalInterval(c)
 
   // Working hours and scheduled breaks (buffers and travel included).
-  const day = pro.schedule[c.start.getDay() as Weekday]
+  const day = pro.schedule[zoned(c.start, tz).getDay() as Weekday]
   if (!day?.enabled) {
     conflicts.push({ code: "outside_hours", message: `${pro.name} no trabaja este día.` })
   } else {
-    const open = timeOnDate(c.start, day.start).getTime()
-    const close = timeOnDate(c.start, day.end).getTime()
+    const open = timeOnDate(c.start, day.start, tz).getTime()
+    const close = timeOnDate(c.start, day.end, tz).getTime()
     if (proTime.start < open || proTime.end > close) {
       conflicts.push({
         code: "outside_hours",
@@ -163,7 +177,7 @@ export function checkAvailability(data: AvailabilityData, c: SlotCandidate): Con
       })
     }
     for (const br of day.breaks) {
-      const brInterval = { start: timeOnDate(c.start, br.start).getTime(), end: timeOnDate(c.start, br.end).getTime() }
+      const brInterval = { start: timeOnDate(c.start, br.start, tz).getTime(), end: timeOnDate(c.start, br.end, tz).getTime() }
       if (overlaps(proTime, brInterval)) {
         conflicts.push({ code: "professional_break", message: `Se cruza con el descanso "${br.label}" (${br.start}–${br.end}).` })
       }
@@ -309,8 +323,7 @@ export function findAvailableSlots(data: AvailabilityData, q: SlotQuery): Availa
       (q.professionalId === "any" || p.id === q.professionalId),
   )
   const earliest = (q.now ?? new Date()).getTime() + (q.leadMin ?? 0) * MINUTE
-  const dayStart = new Date(q.date)
-  dayStart.setHours(0, 0, 0, 0)
+  const dayStart = timeOnDate(q.date, "00:00", data.timeZone)
 
   const slots: AvailableSlot[] = []
   for (let minute = 0; minute < 24 * 60; minute += q.stepMin) {
