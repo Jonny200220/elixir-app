@@ -83,7 +83,7 @@ export function resolveClient(db: DemoDatabase, ref: ClientRef, now: Date): Clie
   const existing = db.clients.find((c) => normalizePhone(c.phone) === normalizePhone(phone))
   if (existing) return existing
   const client: Client = {
-    id: `cli-${now.getTime().toString(36)}-${db.clients.length + 1}`,
+    id: `cli-${crypto.randomUUID()}`,
     firstName,
     lastName: ref.lastName.trim(),
     phone,
@@ -397,7 +397,7 @@ export function registerPaymentIn(db: DemoDatabase, input: PaymentInput, now: Da
     throw e
   }
   const payment: Payment = {
-    id: `pay-${now.getTime().toString(36)}-${db.payments.length + 1}`,
+    id: `pay-${crypto.randomUUID()}`,
     appointmentId: a.id,
     clientId: a.clientId,
     amountCents: input.amountCents,

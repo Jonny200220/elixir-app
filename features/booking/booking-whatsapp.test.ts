@@ -23,6 +23,7 @@ describe("Twilio WhatsApp Sandbox booking notification", () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: true }) as unknown as typeof fetch
     expect(await sendSandboxBookingWhatsapp(booking, { ...config, fetcher })).toBe("sent")
     const [url, init] = vi.mocked(fetcher).mock.calls[0]
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
     expect(url).toBe("https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json")
     expect(init?.headers).toMatchObject({ Authorization: `Basic ${Buffer.from("SK123:secret").toString("base64")}` })
     const body = new URLSearchParams(String(init?.body))

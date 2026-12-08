@@ -30,6 +30,18 @@ import { check } from "./server/working-set"
 
 const ADMIN_ONLY = "Solo la administración puede modificar esta sección."
 const OWN_AGENDA = "Solo puedes gestionar citas de tu propia agenda."
+const OWN_CLIENTS = "Ese cliente no está en tu agenda. Pide a administración que agende la cita."
+
+/** A worker may only book clients they already attend, or a phone number no client has yet. */
+async function assertCanUseClient(staff: Staff, ref: AppointmentInput["client"]) {
+  if (isAdmin(staff)) return
+  let clientId = ref.mode === "existing" ? ref.clientId : null
+  if (ref.mode === "new") {
+    const digits = ref.phone.replace(/\D/g, "")
+    clientId = check(await getAdminClient().from("clients").select("id").eq("phone_digits", digits).maybeSingle())?.id ?? null
+  }
+  if (clientId) forbid(await attends(staff, clientId), OWN_CLIENTS)
+}
 
 async function requireAdmin(): Promise<Staff> {
   const staff = await requireStaff()
@@ -45,6 +57,7 @@ export async function createAppointmentAction(input: AppointmentInput): Promise<
   return runAction(async () => {
     const staff = await requireStaff()
     forbid(canTouchAppointment(staff, [input.professionalId]), OWN_AGENDA)
+    await assertCanUseClient(staff, input.client)
     return apts.createAppointment(input)
   })
 }
@@ -54,6 +67,7 @@ export async function updateAppointmentAction(id: ID, input: AppointmentInput): 
     const staff = await requireStaff()
     const current = await apts.currentAppointment(id)
     forbid(canTouchAppointment(staff, [current.professionalId, input.professionalId]), OWN_AGENDA)
+    await assertCanUseClient(staff, input.client)
     return apts.updateAppointment(id, input)
   })
 }

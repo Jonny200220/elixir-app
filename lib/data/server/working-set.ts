@@ -8,7 +8,11 @@ import * as m from "../mappers"
 type Admin = ReturnType<typeof getAdminClient>
 
 /** A slice of the database shaped like the demo DB, so the pure domain operations run unchanged. */
-export type WorkingSet = DemoDatabase & { timeZone: string }
+export type WorkingSet = DemoDatabase & {
+  timeZone: string
+  /** Raw `updated_at` of every loaded appointment: writes only apply if the row is unchanged. */
+  appointmentVersions: Record<ID, string>
+}
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -96,6 +100,7 @@ export async function loadWorkingSet(admin: Admin, q: WorkingSetQuery): Promise<
     payments,
     counters: { folio },
     timeZone: settings.timeZone,
+    appointmentVersions: Object.fromEntries([...appointmentRows.values()].map((r) => [r.id, r.updated_at])),
   }
 }
 
@@ -123,10 +128,13 @@ export function toDomainError(error: unknown): DomainError | null {
   return null
 }
 
+const STALE_APPOINTMENT = "La cita cambió mientras la editabas. Recarga e inténtalo de nuevo."
+
 /**
  * Writes the result of a domain operation. Clients go first (appointments reference
- * them); if the appointment is rejected by the database, newly created clients are
- * removed so a failed booking leaves no trace.
+ * them), then payments, then appointments. A changed appointment is only written if
+ * nobody else changed it since it was loaded. If any appointment write is rejected,
+ * the new payments and clients are removed so a failed operation leaves no trace.
  */
 export async function persist(admin: Admin, before: WorkingSet, after: WorkingSet) {
   const clients = diff(before, after, "clients")
@@ -138,16 +146,27 @@ export async function persist(admin: Admin, before: WorkingSet, after: WorkingSe
   if (newClients.length) check(await admin.from("clients").insert(newClients))
   if (clients.changed.length) check(await admin.from("clients").upsert(clients.changed.map(m.fromClient)))
 
-  const rollbackClients = async () => {
+  const newPayments = payments.created.map(m.fromPayment)
+  const rollback = async () => {
+    if (newPayments.length) await admin.from("payments").delete().in("id", newPayments.map((p) => p.id!))
     if (newClients.length) await admin.from("clients").delete().in("id", newClients.map((c) => c.id!))
   }
   try {
+    if (newPayments.length) check(await admin.from("payments").insert(newPayments))
     if (appointments.created.length) check(await admin.from("appointments").insert(appointments.created.map(m.fromAppointment)))
-    if (appointments.changed.length) check(await admin.from("appointments").upsert(appointments.changed.map(m.fromAppointment)))
+    for (const appointment of appointments.changed) {
+      const updated = check(
+        await admin
+          .from("appointments")
+          .update(m.fromAppointment(appointment))
+          .eq("id", appointment.id)
+          .eq("updated_at", before.appointmentVersions[appointment.id])
+          .select("id"),
+      )
+      if (!updated.length) throw new DomainError(STALE_APPOINTMENT)
+    }
   } catch (error) {
-    await rollbackClients()
+    await rollback()
     throw error
   }
-
-  if (payments.created.length) check(await admin.from("payments").insert(payments.created.map(m.fromPayment)))
 }

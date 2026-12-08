@@ -1,4 +1,5 @@
 import type { Appointment } from "@/types/domain"
+import { NOTIFICATION_TIMEOUT_MS } from "./booking-email"
 
 export interface SandboxBookingWhatsapp {
   id: string
@@ -60,6 +61,7 @@ export async function sendSandboxBookingWhatsapp(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: body.toString(),
+      signal: AbortSignal.timeout(NOTIFICATION_TIMEOUT_MS),
     },
   )
   if (!response.ok) throw new Error(`Twilio rejected sandbox WhatsApp message (${response.status}).`)

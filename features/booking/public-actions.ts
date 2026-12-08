@@ -28,6 +28,7 @@ import type {
 import { availableModalities, isBookableService } from "./booking-state"
 import type { ServiceSelection } from "./booking-state"
 import { buildPublicBookingInput, type PublicBookingRequest } from "./public-booking"
+import { assertPendingBookingLimit } from "./pending-limit"
 import { bookingEmailFromAppointment, sendBookingConfirmationEmail } from "./booking-email"
 import { bookingWhatsappFromAppointment, sendSandboxBookingWhatsapp } from "./booking-whatsapp"
 
@@ -141,7 +142,9 @@ export async function getPublicSlotsAction(q: PublicSlotQuery): Promise<ActionRe
 export async function createPublicBookingAction(request: PublicBookingRequest): Promise<ActionResult<{ folio: string; bookingKey: string }>> {
   return runAction(async () => {
     const catalog = await loadCatalog()
-    const input = buildPublicBookingInput(catalog, request, new Date())
+    const now = new Date()
+    const input = buildPublicBookingInput(catalog, request, now)
+    if (input.client.mode === "new") await assertPendingBookingLimit(getAdminClient(), input.client.phone, request.bookingKey, now)
     const { appointment, created } = await createAppointmentWithOutcome(input)
     if (created) {
       const email = bookingEmailFromAppointment(appointment, catalog.settings.timeZone)

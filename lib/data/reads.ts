@@ -24,6 +24,21 @@ function unwrap<R extends Response>(result: R): Ok<R> {
 
 const db = () => getBrowserClient()
 
+const PAGE = 1000
+
+/**
+ * PostgREST caps every response (max_rows, 1000 by default), so lists that grow are
+ * read page by page until an empty page; ordering ends on `id` to keep pages stable.
+ */
+async function readAll<R extends Response>(page: (from: number, to: number) => PromiseLike<R>): Promise<Ok<R>> {
+  const rows: unknown[] = []
+  for (;;) {
+    const batch = unwrap(await page(rows.length, rows.length + PAGE - 1)) as unknown[]
+    if (!batch.length) return rows as Ok<R>
+    rows.push(...batch)
+  }
+}
+
 export const reads = {
   settings: async () => {
     const row = unwrap(await db().from("settings").select("data").eq("id", 1).maybeSingle())
@@ -38,17 +53,22 @@ export const reads = {
   services: async () => unwrap(await db().from("services").select("*").order("name")).map(m.toService),
   professionals: async () => unwrap(await db().from("professionals").select("*").order("name")).map(m.toProfessional),
   resources: async () => unwrap(await db().from("resources").select("*").order("name")).map(m.toResource),
-  clients: async () => unwrap(await db().from("clients").select("*").order("first_name")).map(m.toClient),
+  clients: async () =>
+    (await readAll((from, to) => db().from("clients").select("*").order("first_name").order("id").range(from, to))).map(m.toClient),
   client: async (id: ID) => {
     const row = unwrap(await db().from("clients").select("*").eq("id", id).maybeSingle())
     return row ? m.toClient(row) : null
   },
-  timeBlocks: async () => unwrap(await db().from("time_blocks").select("*").order("start_at")).map(m.toTimeBlock),
+  timeBlocks: async () =>
+    (await readAll((from, to) => db().from("time_blocks").select("*").order("start_at").order("id").range(from, to))).map(m.toTimeBlock),
   appointments: async (range: AppointmentRange = {}) => {
-    let q = db().from("appointments").select("*").order("start_at")
-    if (range.from) q = q.gt("end_at", range.from)
-    if (range.to) q = q.lt("start_at", range.to)
-    return unwrap(await q).map(m.toAppointment)
+    const rows = await readAll((from, to) => {
+      let q = db().from("appointments").select("*").order("start_at").order("id")
+      if (range.from) q = q.gt("end_at", range.from)
+      if (range.to) q = q.lt("start_at", range.to)
+      return q.range(from, to)
+    })
+    return rows.map(m.toAppointment)
   },
   appointment: async (id: ID) => {
     const row = unwrap(await db().from("appointments").select("*").eq("id", id).maybeSingle())
@@ -59,9 +79,12 @@ export const reads = {
     return row ? m.toAppointment(row) : null
   },
   payments: async (filter: { appointmentId?: ID; clientId?: ID } = {}) => {
-    let q = db().from("payments").select("*").order("created_at")
-    if (filter.appointmentId) q = q.eq("appointment_id", filter.appointmentId)
-    if (filter.clientId) q = q.eq("client_id", filter.clientId)
-    return unwrap(await q).map(m.toPayment)
+    const rows = await readAll((from, to) => {
+      let q = db().from("payments").select("*").order("created_at").order("id")
+      if (filter.appointmentId) q = q.eq("appointment_id", filter.appointmentId)
+      if (filter.clientId) q = q.eq("client_id", filter.clientId)
+      return q.range(from, to)
+    })
+    return rows.map(m.toPayment)
   },
 }
