@@ -1,5 +1,8 @@
 import type { Appointment, AppointmentModality } from "@/types/domain"
 
+/** The visitor waits for notifications after booking; a hung provider must not hang the page. */
+export const NOTIFICATION_TIMEOUT_MS = 5000
+
 export interface BookingEmail {
   id: string
   folio: string
@@ -74,6 +77,7 @@ export async function sendBookingConfirmationEmail(
       subject: `Solicitud de reserva ${booking.folio}`,
       text,
     }),
+    signal: AbortSignal.timeout(NOTIFICATION_TIMEOUT_MS),
   })
   if (!response.ok) throw new Error(`Resend rejected booking email (${response.status}).`)
   return "sent"

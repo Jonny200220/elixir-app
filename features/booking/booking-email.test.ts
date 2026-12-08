@@ -22,6 +22,7 @@ describe("Resend booking confirmation", () => {
     expect(await sendBookingConfirmationEmail(booking, { apiKey: "test-key", from: "Studio <bookings@example.com>", fetcher })).toBe("sent")
     const [url, init] = vi.mocked(fetcher).mock.calls[0]
     expect(url).toBe("https://api.resend.com/emails")
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
     expect(init?.headers).toMatchObject({ "Idempotency-Key": "booking-confirmation/apt-123" })
     expect(JSON.parse(String(init?.body))).toMatchObject({ to: ["client@example.com"], subject: "Solicitud de reserva EM-0123" })
     expect(JSON.parse(String(init?.body)).text).toContain("Glow de Miin, Hydra Luxe")
