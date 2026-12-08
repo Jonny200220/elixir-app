@@ -7,6 +7,7 @@ import {
   createAppointmentIn,
   DomainError,
   registerPaymentIn,
+  resolveClient,
   rescheduleIn,
   type AppointmentInput,
 } from "./appointment-ops"
@@ -162,5 +163,20 @@ describe("status and payments", () => {
     expect(db.payments.filter((p) => p.appointmentId === a.id)).toHaveLength(1)
     expect(db.appointments.find((x) => x.id === a.id)?.paymentStatus).toBe("paid")
     expect(() => registerPaymentIn(db, { ...pay, idempotencyKey: "pay-2", amountCents: 100 }, NOW)).toThrow(/saldo/)
+  })
+})
+
+describe("generated ids", () => {
+  // The server only loads a slice of the database, so ids must not depend on in-memory counts.
+  it("does not reuse client or payment ids for requests in the same millisecond", () => {
+    const seed = freshDb()
+    const copy = () => ({ ...structuredClone(seed), clients: [], payments: [] })
+    const ref = { mode: "new" as const, firstName: "Ana", lastName: "", phone: "5512345678" }
+    expect(resolveClient(copy(), ref, NOW).id).not.toBe(resolveClient(copy(), { ...ref, phone: "5587654321" }, NOW).id)
+
+    const a = seed.appointments.find((x) => x.status !== "cancelled" && x.pricing.totalCents > 100)!
+    const pay = (key: string) =>
+      registerPaymentIn(copy(), { appointmentId: a.id, amountCents: 100, method: "cash", kind: "payment", note: "", idempotencyKey: key }, NOW)
+    expect(pay("k1").id).not.toBe(pay("k2").id)
   })
 })
